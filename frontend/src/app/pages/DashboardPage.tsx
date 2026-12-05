@@ -9,7 +9,7 @@ export default function DashboardPage(): ReactElement {
         <Page title="Dashboard">
             <EmptyState
                 icon={Receipt}
-                title="Welcome to AI Expense"
+                title="Welcome to aispense"
                 text="This is your dashboard. Your expenses and insights will appear here."
             />
         </Page>

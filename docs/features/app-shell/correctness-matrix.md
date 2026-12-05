@@ -72,7 +72,7 @@ status: DONE
 | NFR-2 | Keyboard operation with visible focus | P0 | FE | T-4, T-15 | e2e | Using only the keyboard at mobile and desktop widths, a user signs in, opens navigation, opens the user menu and signs out; each focused control has a visible indicator |
 | NFR-2 | Mobile menu and user menu keyboard behaviour | P0 | FE | T-8, T-9, T-15 | e2e | Each trigger exposes `aria-expanded`; Escape closes the menu, sets it to `false` and returns focus to the trigger |
 | NFR-3 | Focus follows view changes | P0 | FE | T-12, T-15 | e2e | After the start-up check, sign-in, sign-out and each route change (including back and forward), the new page's level-1 heading is focused |
-| NFR-4 | Document titles | P0 | FE | T-12, T-15 | e2e | Titles are `Sign in – AI Expense`, `Dashboard – AI Expense` and `Page not found – AI Expense`, updated on client-side navigation |
+| NFR-4 | Document titles | P0 | FE | T-12, T-15 | e2e | Titles are `Sign in – aispense`, `Dashboard – aispense` and `Page not found – aispense`, updated on client-side navigation |
 | NFR-4 | Landmarks and one level-1 heading | P0 | FE | T-12, T-15 | e2e | Every page has one main landmark and exactly one level-1 heading; the authenticated layout also has banner and navigation landmarks |
 | NFR-4 | Skip link | P0 | FE | T-12, T-15 | e2e | After a fresh load of the dashboard, with focus moved to the start of the document, the next Tab reaches a skip link, and activating it moves focus to main |
 | NFR-5 | Loading and error messages are announced | P0 | FE | T-12, T-15 | e2e | Session-check, sign-in and sign-out loading messages are found by `role="status"`; session-check, sign-in and sign-out errors by `role="alert"` |

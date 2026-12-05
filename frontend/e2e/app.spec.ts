@@ -72,7 +72,7 @@ test.describe('app: session check', () => {
         await expect(page.getByRole('alert')).toHaveText(
             "We couldn't check your session. Check your connection and try again.",
         );
-        await expect(page).toHaveTitle('Connection problem – AI Expense');
+        await expect(page).toHaveTitle('Connection problem – aispense');
         await expect(page).toHaveURL('/');
         await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
 
@@ -156,7 +156,7 @@ test.describe('app: URLs and history', () => {
         await page.goto('/login');
 
         await expect(heading(page, 'Sign in')).toBeFocused();
-        await expect(page).toHaveTitle('Sign in – AI Expense');
+        await expect(page).toHaveTitle('Sign in – aispense');
     });
 
     test('a deep link and a reload of the dashboard keep the URL', async ({ page }) => {
@@ -168,7 +168,7 @@ test.describe('app: URLs and history', () => {
 
         await expect(page).toHaveURL('/');
         await expect(heading(page, 'Dashboard')).toBeFocused();
-        await expect(page).toHaveTitle('Dashboard – AI Expense');
+        await expect(page).toHaveTitle('Dashboard – aispense');
     });
 
     test('back and forward show the matching page, title and focus', async ({ page }) => {
@@ -179,12 +179,12 @@ test.describe('app: URLs and history', () => {
         await page.goBack();
         await expect(page).toHaveURL('/');
         await expect(heading(page, 'Dashboard')).toBeFocused();
-        await expect(page).toHaveTitle('Dashboard – AI Expense');
+        await expect(page).toHaveTitle('Dashboard – aispense');
 
         await page.goForward();
         await expect(page).toHaveURL(NOT_FOUND_PATH);
         await expect(heading(page, 'Page not found')).toBeFocused();
-        await expect(page).toHaveTitle('Page not found – AI Expense');
+        await expect(page).toHaveTitle('Page not found – aispense');
     });
 
     test('an unknown URL signed in shows not-found with a link to the dashboard', async ({
@@ -198,7 +198,7 @@ test.describe('app: URLs and history', () => {
 
         await expect(page).toHaveURL('/');
         await expect(heading(page, 'Dashboard')).toBeFocused();
-        await expect(page).toHaveTitle('Dashboard – AI Expense');
+        await expect(page).toHaveTitle('Dashboard – aispense');
     });
 
     test('an unknown URL signed out shows not-found, and its link ends on sign-in', async ({
@@ -208,7 +208,7 @@ test.describe('app: URLs and history', () => {
         await page.goto(NOT_FOUND_PATH);
 
         await expect(heading(page, 'Page not found')).toBeVisible();
-        await expect(page).toHaveTitle('Page not found – AI Expense');
+        await expect(page).toHaveTitle('Page not found – aispense');
         await page.getByRole('link', { name: 'Go to the dashboard' }).click();
 
         await expect(page).toHaveURL('/login');

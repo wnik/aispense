@@ -20,7 +20,7 @@ Planner decisions (visible at the architecture approval):
 |---|---|---|
 | D-1 | The theme follows the operating system preference (`prefers-color-scheme`). There is no manual switch and nothing is stored in the browser. | It makes both themes reachable with the least code and keeps the "storage is empty" guarantee. |
 | D-2 | URLs: `/login` is sign-in, `/` is the dashboard. Every other URL shows the not-found view, for signed-in and signed-out users, with a link to `/`. | Gives FR-8 and FR-12 an observable result. |
-| D-3 | Document titles: `Sign in – AI Expense`, `Dashboard – AI Expense`, `Page not found – AI Expense`. | NFR-4. |
+| D-3 | Document titles: `Sign in – aispense`, `Dashboard – aispense`, `Page not found – aispense`. | NFR-4. |
 | D-4 | Sign-in errors: 401 shows the server message `Invalid credentials.`; no response shows `Cannot reach the server. Check your connection and try again.`; any other status shows `Something went wrong on our side. Please try again.` | FR-6 asks for clear errors; the server message for 5xx is only the status text. |
 | D-5 | A failed sign-out (anything but success or 401) keeps the user signed in and shows `Sign-out failed. You are still signed in. Try again.` | NFR-8. |
 | D-6 | A start-up session check that fails with anything but 401 shows an error state with a `Try again` button and keeps the current URL. | NFR-10 and the loading, error and empty states rule: a server or network failure must not look like being signed out. |

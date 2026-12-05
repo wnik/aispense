@@ -65,7 +65,7 @@ test.describe('layout: desktop', () => {
 
         await expect(page).toHaveURL('/');
         await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-        await expect(page.getByText('Welcome to AI Expense')).toBeVisible();
+        await expect(page.getByText('Welcome to aispense')).toBeVisible();
         await expect(page.getByText(WELCOME_TEXT)).toBeVisible();
         const main = page.getByRole('main');
         await expect(main.getByRole('button')).toHaveCount(0);

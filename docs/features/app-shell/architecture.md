@@ -88,7 +88,7 @@ Runtime shape of the authenticated page (desktop ≥ 48rem / mobile < 48rem):
 
 ```
 ┌───────────────── header (banner) ───────────────────────┐
-│ [SkipLink] [☰ Menu: mobile only]  AI Expense   [Account]│──► PopoverDialog: email, Sign out
+│ [SkipLink] [☰ Menu: mobile only]  aispense   [Account]│──► PopoverDialog: email, Sign out
 ├──────────────┬──────────────────────────────────────────┤
 │ nav "Main"   │ main#main-content (tabIndex -1)          │
 │ (sidebar,    │   <h1 tabIndex -1> focused on mount      │
@@ -202,8 +202,8 @@ Each component is one `PascalCase.tsx` file in a `kebab-case` folder with its `P
 | Component | Built on | Responsibility | Used by |
 |---|---|---|---|
 | `styles/` | SCSS + `cssClass.ts` | Tokens, themes, base, partials, class lookup (section above) | everything |
-| `page/Page.tsx` | React | Props `title`, `children`. Sets `document.title = "<title> – AI Expense"`, renders `<h1 tabIndex={-1}>` and focuses it on mount (NFR-3, NFR-4); module styles the heading and the page column | SignInPage, DashboardPage, NotFoundPage, SessionGate (error) |
-| `page/appName.ts` | — | `APP_NAME = 'AI Expense'` (one owner for the brand text and title suffix) | Page, PublicShell, AppShell |
+| `page/Page.tsx` | React | Props `title`, `children`. Sets `document.title = "<title> – aispense"`, renders `<h1 tabIndex={-1}>` and focuses it on mount (NFR-3, NFR-4); module styles the heading and the page column | SignInPage, DashboardPage, NotFoundPage, SessionGate (error) |
+| `page/appName.ts` | — | `APP_NAME = 'aispense'` (one owner for the brand text and title suffix) | Page, PublicShell, AppShell |
 | `button/Button.tsx` | RAC `Button` | `data-variant` `primary`, `secondary`, `ghost`; `isDisabled`; `type`; optional leading icon | LoginForm, UserMenu, SessionGate, AppShell menu/close buttons |
 | `text-field/TextField.tsx` | RAC `TextField`, `Label`, `Input`, `FieldError` | Labelled input, `isRequired`, `type`, `autoComplete`, native validation (`validationBehavior="native"`) with the browser message shown by `FieldError` (FR-4) | LoginForm |
 | `alert/Alert.tsx` | `<div role="alert">` | Error message with optional action slot (`Try again`) (NFR-5) | LoginForm, SessionGate, UserMenu |
@@ -300,7 +300,7 @@ The password exists only in the `LoginForm` local state and the `loginRequested`
 | `routing/RequireSignedIn.tsx` | `selectSessionStatus`: `signedIn` → `<Outlet/>`; else `<Navigate to={SIGN_IN_PATH} replace/>` (FR-9, FR-11) |
 | `routing/RequireSignedOut.tsx` | `signedOut` → `PublicShell` + `<Outlet/>`; else `<Navigate to={HOME_PATH} replace/>` (FR-10). No query parameter is read, so `?redirect=` can never redirect (NFR-9) |
 | `layout/AppLayout.tsx` | `AppShell` with `navigation={(close) => <NavList items={APP_PAGES} onNavigate={close}/>}`, `account={<UserMenu/>}`, `<Outlet/>` as children (FR-13, FR-14, FR-16) |
-| `pages/DashboardPage.tsx` | `Page title="Dashboard"` + `EmptyState` "Welcome to AI Expense" with a short text and no button or link (FR-19) |
+| `pages/DashboardPage.tsx` | `Page title="Dashboard"` + `EmptyState` "Welcome to aispense" with a short text and no button or link (FR-19) |
 | `pages/NotFoundPage.tsx` | `Page title="Page not found"` + text + `TextLink to={HOME_PATH}` "Go to the dashboard" (FR-12) |
 | `store.ts`, `rootSaga.ts` | unchanged |
 | `main.tsx` | `import '@/shared/ui/styles/global.scss'` instead of `@/app/styles.css`; renders `<AppRoutes/>` |
@@ -353,7 +353,7 @@ Guards wait for the session check because `SessionGate` renders no route until t
 ### Client contracts
 
 - Routes: `/login` (public, signed-out only), `/` (protected, Dashboard), `*` (not-found, any state).
-- Document titles: `Sign in – AI Expense`, `Dashboard – AI Expense`, `Page not found – AI Expense`, `Connection problem – AI Expense` (session-check error) (D-3, NFR-4).
+- Document titles: `Sign in – aispense`, `Dashboard – aispense`, `Page not found – aispense`, `Connection problem – aispense` (session-check error) (D-3, NFR-4).
 - Redux state under `users`: `UsersState` above. No new store slice.
 - Browser storage: none (`localStorage` and `sessionStorage` stay empty, D-1).
 - Styling contract for later features (document-upload, expense-insights): a component styles itself only with a co-located `*.module.scss` that `@use`s `@/shared/ui/styles`, reads tokens through `ds.token(...)` and the breakpoint through `ds.media-up(...)`, and reads classes through `cssClass`. New tokens are added to the maps in `_tokens.scss` and appear as custom properties automatically.
@@ -606,7 +606,7 @@ ADR-13 | Status: accepted | Context: the rules require "no .css source files in 
 | Sass alias resolution (`@use '@/shared/ui/styles'`) | Vite resolves its `@` alias in Sass `@use`; if a tool cannot, the implementer uses the relative sibling path inside `src/shared/ui/` only and reports it, without config changes |
 | RAC restores focus to the drawer trigger asynchronously, which could override the new page's h1 focus after navigating from the drawer (NFR-3) | Only one destination exists now, so the drawer never changes route in this feature; `app.spec.ts` asserts focus after choosing a destination in the drawer; if it lands on the trigger, the drawer is closed before navigating or Page re-focuses after the drawer's exit |
 | `light-dark()` is unsupported in older browsers | No support list was imposed; documented in ADR-2 and `fe-changes.md`; `build.cssTarget` names the floor so the production CSS matches what e2e tests; the `color-scheme` meta still gives a readable OS default |
-| Existing e2e assertions depend on old markup (`Log out`, `Signed in as`, `AI Expense` heading) | T-14 keeps every guarantee with the new names: `Sign out`, the email in the user menu, focus on the page h1 |
+| Existing e2e assertions depend on old markup (`Log out`, `Signed in as`, `aispense` heading) | T-14 keeps every guarantee with the new names: `Sign out`, the email in the user menu, focus on the page h1 |
 | Sign-out error disappears when the popover is closed | Error is in Redux and shown again on reopen; the layout stays signed in, so nothing is lost |
 | The NavList appears twice in the DOM (sidebar and drawer) | The hidden copy is `display:none` (removed from the accessibility tree); the drawer content mounts only when open; matrix FR-18 counts visible links |
 | Skip link changes the URL hash (`/#main-content`) | Route matching ignores the hash; `main` has `tabIndex=-1` so focus moves to it |

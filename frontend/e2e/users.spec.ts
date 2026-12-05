@@ -36,7 +36,7 @@ test.describe('users: sign-in', () => {
         await expect(email).toHaveAttribute('autocomplete', 'email');
         await expect(password).toHaveAttribute('required', '');
         await expect(password).toHaveAttribute('autocomplete', 'current-password');
-        await expect(page).toHaveTitle('Sign in – AI Expense');
+        await expect(page).toHaveTitle('Sign in – aispense');
         await expectNoWcagViolations(page);
     });
 
