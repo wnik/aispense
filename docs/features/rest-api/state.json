@@ -3,10 +3,9 @@
   "task": "Make the backend a REST API described by OpenAPI, as AGENTS.md now requires (backend API rule). (1) Redesign the existing authentication endpoints as REST resources, for example POST /api/sessions to sign in (sets the __Host-jwt cookie), DELETE /api/sessions/current to sign out (clears it) and GET /api/users/me for the signed-in user; remove the old POST /api/login_check, GET /api/me and POST /api/logout. Keep every security property: the JWT only in the HttpOnly, Secure, SameSite=Strict __Host-jwt cookie, never in a body, header or URL; structured JSON errors with correct status codes; no state change on GET. (2) Switch the frontend (users module) and the production smoke test (smoke/prod-smoke.sh) to the new endpoints; the existing UI behaviour must not change. (3) An OpenAPI 3.1 spec generated from the code that describes every endpoint, request and response body, status code and the cookie authentication; an integration test that proves the spec matches the real API. (4) Swagger UI and the spec served in the dev environment only (for example at /api/docs); in production they must not exist (404).",
   "repoContext": "Roadmap, built as features in order: 1) app-shell (done): design system in SCSS, sign-in, layout, dashboard shell; 2) rest-api (this run); 3) document-upload: upload receipts, invoices and bills, with the expense details entered by the user in a form; 4) expense-insights: dashboard charts. The UI name is aispense. Do not build features 3 and 4 in this run.",
   "createdAt": "2026-12-05T20:00:31.762Z",
-  "updatedAt": "2026-12-05T20:39:47.865Z",
+  "updatedAt": "2026-12-05T20:41:47.283Z",
   "status": "running",
   "queue": [
-    "be",
     "be-review",
     "fe",
     "fe-review",
@@ -22,9 +21,10 @@
   "pendingHandoff": {},
   "handoffCount": {
     "research": 1,
-    "be": 4
+    "be": 4,
+    "be-review": 1
   },
-  "totalCostUsd": 11.468014300000002,
+  "totalCostUsd": 12.905256300000001,
   "history": [
     {
       "stage": "research",
@@ -151,6 +151,28 @@
       ],
       "finishedAt": "2026-12-05T20:39:47.865Z",
       "outcome": "DONE"
+    },
+    {
+      "stage": "be-review",
+      "agent": "code-reviewer-be",
+      "iteration": 0,
+      "startedAt": "2026-12-05T20:39:47.954Z",
+      "sessions": [
+        {
+          "sessionId": "ca4bddd3-c081-400e-a5d5-8769f63e396e",
+          "endedBy": "handoff",
+          "contextPercent": 54,
+          "costUsd": 1.158209
+        },
+        {
+          "sessionId": "d7cab042-8363-4333-ae15-a567bc6540d2",
+          "endedBy": "completed",
+          "contextPercent": 15,
+          "costUsd": 0.27903300000000003
+        }
+      ],
+      "finishedAt": "2026-12-05T20:41:47.283Z",
+      "outcome": "PASS"
     }
   ]
 }
