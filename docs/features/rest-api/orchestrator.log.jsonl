@@ -118,3 +118,9 @@
 {"ts":"2026-12-05T21:04:33.266Z","event":"session-start","stage":"verify","sessionId":"187fcf85-64ca-4132-b882-e8986cade1a2"}
 {"ts":"2026-12-05T21:04:54.927Z","event":"session-end","stage":"verify","sessionId":"187fcf85-64ca-4132-b882-e8986cade1a2","endedBy":"completed","percent":22,"costUsd":0.34213}
 {"ts":"2026-12-05T21:04:54.941Z","event":"stage-finished","stage":"verify","status":"PASS","findings":{"critical":0,"high":0,"medium":2,"low":13}}
+{"ts":"2026-12-05T21:04:55.018Z","event":"committed","stage":"verify"}
+{"ts":"2026-12-05T21:04:55.019Z","event":"session-begin","stage":"docs","agent":"doc-writer","iteration":0}
+{"ts":"2026-12-05T21:04:55.235Z","event":"session-start","stage":"docs","sessionId":"f2b970eb-0e0a-4c4b-b4fe-28c35fa49cff"}
+{"ts":"2026-12-05T21:05:55.349Z","event":"handoff-requested","stage":"docs","percent":50,"handoffPath":"docs/features/rest-api/handoffs/HANDOFF-rest-api-doc-writer-01.md"}
+{"ts":"2026-12-05T21:06:05.511Z","event":"session-end","stage":"docs","sessionId":"f2b970eb-0e0a-4c4b-b4fe-28c35fa49cff","endedBy":"completed","percent":51,"costUsd":0.5648422}
+{"ts":"2026-12-05T21:06:05.514Z","event":"stage-finished","stage":"docs","status":"DONE"}
