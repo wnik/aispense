@@ -105,6 +105,9 @@ export async function runSession(req: SessionRequest, cfg: RunnerConfig): Promis
   let handoffRequested = false;
   let handoffNotified = false;
   let turnsSinceRequest = 0;
+  // One model response arrives as several assistant messages (one per content block, e.g. a batch
+  // of parallel tool calls) that share an id: the handoff grace counts responses, not blocks.
+  let lastResponseId = '';
   let stopBlocks = 0;
   let costUsd = 0;
   let resultError: string | undefined;
@@ -121,7 +124,7 @@ export async function runSession(req: SessionRequest, cfg: RunnerConfig): Promis
     if (handoffRequested) {
       const writingHandoff = WRITE_TOOLS.has(input.tool_name) && abs === handoffAbs;
       if (!writingHandoff && !READONLY_TOOLS.has(input.tool_name)) {
-        return deny(handoffInstruction(req.handoffPath, percent));
+        return deny(`This ${input.tool_name} call was NOT run.\n${handoffInstruction(req.handoffPath, percent)}`);
       }
     }
     if (abs && SECRET_PATH.test(relative(req.repoRoot, abs))) {
@@ -198,10 +201,12 @@ export async function runSession(req: SessionRequest, cfg: RunnerConfig): Promis
         req.log('session-start', { sessionId });
       } else if (msg.type === 'assistant' && msg.parent_tool_use_id === null) {
         percent = contextPercent(msg, cfg.contextWindowTokens);
+        const newResponse = msg.message.id !== lastResponseId;
+        lastResponseId = msg.message.id;
         if (!handoffRequested && percent >= cfg.handoffAtPercent) {
           handoffRequested = true;
           req.log('handoff-requested', { percent, handoffPath: req.handoffPath });
-        } else if (handoffRequested && ++turnsSinceRequest > cfg.handoffGraceTurns && !existsSync(handoffAbs)) {
+        } else if (handoffRequested && newResponse && ++turnsSinceRequest > cfg.handoffGraceTurns && !existsSync(handoffAbs)) {
           req.log('handoff-timeout', { percent });
           await q.interrupt();
         }
