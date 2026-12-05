@@ -59,7 +59,7 @@ flowchart TB
         users["users: sign-in, session"]
     end
 
-    proxy["nginx (prod) / Vite proxy (dev): one origin, /api"]
+    proxy["nginx (prod) / Vite proxy (dev): one origin, TLS, /api"]
 
     subgraph BE["Backend: Symfony API"]
         identity["Identity: users, JWT auth"]
@@ -69,8 +69,8 @@ flowchart TB
     db[("MySQL")]
 
     user --> FE
-    FE -->|"HTTP + __Host-jwt cookie"| proxy
-    proxy --> BE
+    FE -->|"HTTPS + __Host-jwt cookie"| proxy
+    proxy -->|"FastCGI (prod) / HTTP (dev)"| BE
     identity --> db
 ```
 <!-- architecture-diagram:end -->
