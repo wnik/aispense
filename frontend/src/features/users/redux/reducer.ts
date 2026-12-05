@@ -5,20 +5,35 @@ import {
     loginFailed,
     loginRequested,
     loginSucceeded,
+    logoutFailed,
+    logoutRequested,
+    sessionCheckFailed,
+    sessionCheckRequested,
     sessionEnded,
 } from './actions';
 
-export const signedOut: UsersState = {
+const signedOut: UsersState = {
     sessionStatus: 'signedOut',
+    sessionError: null,
     currentUser: null,
     loginStatus: 'idle',
     loginError: null,
+    logoutStatus: 'idle',
+    logoutError: null,
 };
 
 const usersReducer = createReducer<UsersState>(
     { ...signedOut, sessionStatus: 'checking' },
     (builder) => {
         builder
+            .addCase(sessionCheckRequested, (state) => {
+                state.sessionStatus = 'checking';
+                state.sessionError = null;
+            })
+            .addCase(sessionCheckFailed, (state, { payload }) => {
+                state.sessionStatus = 'checkFailed';
+                state.sessionError = payload;
+            })
             .addCase(loginRequested, (state) => {
                 state.loginStatus = 'loading';
                 state.loginError = null;
@@ -26,7 +41,7 @@ const usersReducer = createReducer<UsersState>(
             .addCase(loginSucceeded, (state, { payload }) => {
                 state.sessionStatus = 'signedIn';
                 state.currentUser = payload;
-                state.loginStatus = 'succeeded';
+                state.loginStatus = 'idle';
             })
             .addCase(loginFailed, (state, { payload }) => {
                 state.loginStatus = 'failed';
@@ -35,6 +50,14 @@ const usersReducer = createReducer<UsersState>(
             .addCase(currentUserLoaded, (state, { payload }) => {
                 state.sessionStatus = 'signedIn';
                 state.currentUser = payload;
+            })
+            .addCase(logoutRequested, (state) => {
+                state.logoutStatus = 'loading';
+                state.logoutError = null;
+            })
+            .addCase(logoutFailed, (state, { payload }) => {
+                state.logoutStatus = 'failed';
+                state.logoutError = payload;
             })
             .addCase(sessionEnded, () => signedOut);
     },

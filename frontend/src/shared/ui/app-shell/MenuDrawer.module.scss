@@ -1,0 +1,41 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    @include ds.media-up(md) {
+        display: none;
+    }
+}
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: ds.token(layer, overlay);
+    background: ds.token(color, overlay);
+}
+
+.drawer {
+    @include ds.surface(lg);
+
+    width: min(ds.token(layout, sidebar-width), 100%);
+    height: 100%;
+    overflow-y: auto;
+    border-radius: 0;
+}
+
+.dialog {
+    display: flex;
+    flex-direction: column;
+    gap: ds.token(space, 4);
+    padding: ds.token(space, 4);
+
+    &:focus-visible {
+        @include ds.focus-ring;
+    }
+}
+
+.header {
+    display: flex;
+    gap: ds.token(space, 2);
+    align-items: center;
+    justify-content: space-between;
+}

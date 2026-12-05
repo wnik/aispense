@@ -1,0 +1,43 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    min-width: 0;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: ds.token(space, 1);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.link {
+    @include ds.icon;
+
+    display: flex;
+    gap: ds.token(space, 3);
+    align-items: center;
+    min-height: ds.token(layout, control-min-height);
+    padding: ds.token(space, 2) ds.token(space, 3);
+    font-weight: ds.token(font-weight, semibold);
+    color: ds.token(color, text);
+    text-decoration: none;
+    border-left: ds.token(border-width, thick) solid transparent;
+    border-radius: ds.token(radius, md);
+
+    &:hover {
+        background: ds.token(color, bg);
+    }
+
+    &:focus-visible {
+        @include ds.focus-ring;
+    }
+
+    &[aria-current='page'] {
+        color: ds.token(color, primary);
+        background: ds.token(color, bg);
+        border-left-color: ds.token(color, primary);
+    }
+}

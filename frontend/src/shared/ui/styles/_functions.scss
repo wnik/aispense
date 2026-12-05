@@ -1,0 +1,37 @@
+@use 'sass:map';
+@use 'tokens';
+
+// Token group name (the custom property prefix) → the map that defines it.
+$groups: (
+    color: tokens.$colors,
+    space: tokens.$space,
+    font-family: tokens.$font-families,
+    font-size: tokens.$font-sizes,
+    font-weight: tokens.$font-weights,
+    line-height: tokens.$line-heights,
+    radius: tokens.$radii,
+    shadow: tokens.$shadows,
+    border-width: tokens.$border-widths,
+    focus: tokens.$focus,
+    icon-size: tokens.$icon-sizes,
+    duration: tokens.$durations,
+    layout: tokens.$layout,
+    opacity: tokens.$opacities,
+    layer: tokens.$layers,
+);
+
+// The custom property name of a token: the one owner of the naming scheme.
+@function property($group, $name) {
+    @return --#{$group}-#{$name};
+}
+
+// var(--<group>-<name>) for a token; an unknown group or name fails the Sass compile.
+@function token($group, $name) {
+    @if not map.has-key($groups, $group) {
+        @error 'Unknown token group: #{$group}';
+    }
+    @if not map.has-key(map.get($groups, $group), $name) {
+        @error 'Unknown token: #{$group} #{$name}';
+    }
+    @return var(property($group, $name));
+}

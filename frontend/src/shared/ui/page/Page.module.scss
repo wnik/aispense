@@ -1,0 +1,23 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: ds.token(space, 5);
+    min-width: 0;
+}
+
+.title {
+    font-size: ds.token(font-size, '2xl');
+    font-weight: ds.token(font-weight, bold);
+    line-height: ds.token(line-height, tight);
+    overflow-wrap: anywhere;
+
+    &:focus {
+        outline: none;
+    }
+
+    &:focus-visible {
+        @include ds.focus-ring;
+    }
+}

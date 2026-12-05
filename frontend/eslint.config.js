@@ -29,6 +29,10 @@ const MODULE_API = './src/features/*/api.ts';
 const MODULE_REDUX = './src/features/*/redux/**';
 const MODULE_COMPONENTS = './src/features/*/components/**';
 const PUBLIC_API_MESSAGE = "Import another module through its public index: '@/features/<name>'.";
+const NO_CSS_IMPORTS = {
+    group: ['**/*.css'],
+    message: 'Styles are SCSS: use a *.module.scss or the shared partials.',
+};
 
 const config = tseslint.config(
     { ignores: ['dist/', 'e2e-report/', 'node_modules/'] },
@@ -151,6 +155,7 @@ const config = tseslint.config(
                 {
                     patterns: [
                         NO_PARENT_IMPORTS,
+                        NO_CSS_IMPORTS,
                         { group: ['@/features/*/*'], message: PUBLIC_API_MESSAGE },
                     ],
                 },
@@ -221,6 +226,7 @@ const config = tseslint.config(
                 {
                     patterns: [
                         NO_PARENT_IMPORTS,
+                        NO_CSS_IMPORTS,
                         { regex: `^@/features/(?!${name}/)[^/]+/`, message: PUBLIC_API_MESSAGE },
                     ],
                 },

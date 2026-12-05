@@ -1,0 +1,11 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    @include ds.surface(md);
+
+    display: flex;
+    flex-direction: column;
+    gap: ds.token(space, 4);
+    min-width: 0;
+    padding: ds.token(space, 5);
+}

@@ -1,0 +1,26 @@
+@use 'sass:map';
+@use 'functions' as f;
+
+// Turns every token map into custom properties on :root. Colours resolve with light-dark(), so the
+// theme follows the operating system and switches live, with no script and nothing stored.
+@mixin emit-theme {
+    :root {
+        color-scheme: light dark;
+
+        @each $group, $tokens in f.$groups {
+            @each $name, $value in $tokens {
+                #{f.property($group, $name)}: #{theme-value($group, $value)};
+            }
+        }
+    }
+}
+
+@function theme-value($group, $value) {
+    @if $group == color {
+        @return light-dark(#{map.get($value, light)}, #{map.get($value, dark)});
+    }
+    @if $group == shadow {
+        @return #{$value} f.token(color, shadow);
+    }
+    @return $value;
+}

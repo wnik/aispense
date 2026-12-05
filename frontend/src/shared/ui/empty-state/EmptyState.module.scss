@@ -1,0 +1,26 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    @include ds.surface(sm);
+    @include ds.icon(lg);
+
+    display: flex;
+    flex-direction: column;
+    gap: ds.token(space, 3);
+    align-items: center;
+    padding: ds.token(space, 7) ds.token(space, 5);
+    color: ds.token(color, primary);
+    text-align: center;
+}
+
+.title {
+    font-size: ds.token(font-size, xl);
+    font-weight: ds.token(font-weight, semibold);
+    line-height: ds.token(line-height, tight);
+    color: ds.token(color, text);
+}
+
+.text {
+    max-width: ds.token(layout, form-max);
+    color: ds.token(color, text-muted);
+}

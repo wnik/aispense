@@ -1,0 +1,52 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    @include ds.icon;
+
+    display: inline-flex;
+    gap: ds.token(space, 2);
+    align-items: center;
+    justify-content: center;
+    min-height: ds.token(layout, control-min-height);
+    padding: ds.token(space, 2) ds.token(space, 4);
+    font: inherit;
+    font-weight: ds.token(font-weight, semibold);
+    cursor: pointer;
+    border: ds.token(border-width, thin) solid transparent;
+    border-radius: ds.token(radius, md);
+    transition: background-color ds.token(duration, fast);
+
+    &[data-focus-visible] {
+        @include ds.focus-ring;
+    }
+
+    &[data-disabled] {
+        cursor: not-allowed;
+        opacity: ds.token(opacity, disabled);
+    }
+
+    &[data-variant='primary'] {
+        color: ds.token(color, on-primary);
+        background: ds.token(color, primary);
+
+        &[data-hovered]:not([data-disabled]) {
+            background: ds.token(color, primary-hover);
+        }
+    }
+
+    &[data-variant='secondary'] {
+        color: ds.token(color, text);
+        background: ds.token(color, surface);
+        border-color: ds.token(color, border);
+    }
+
+    &[data-variant='ghost'] {
+        padding-inline: ds.token(space, 3);
+        color: ds.token(color, text);
+        background: transparent;
+
+        &[data-hovered] {
+            border-color: ds.token(color, border);
+        }
+    }
+}

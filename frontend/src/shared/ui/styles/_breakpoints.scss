@@ -1,0 +1,15 @@
+@use 'sass:map';
+
+// The only breakpoint literal: below md the layout is the mobile one.
+$breakpoints: (
+    md: 48rem,
+);
+
+@mixin media-up($name) {
+    @if not map.has-key($breakpoints, $name) {
+        @error 'Unknown breakpoint: #{$name}';
+    }
+    @media (min-width: map.get($breakpoints, $name)) {
+        @content;
+    }
+}

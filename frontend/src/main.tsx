@@ -1,11 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
-import App from '@/app/App';
+import AppRoutes from '@/app/routing/AppRoutes';
 import { createAppStore } from '@/app/store';
-import '@/app/styles.css';
 import { PUBLIC_PATHS, sessionCheckRequested, sessionEnded } from '@/features/users';
 import { connectSession } from '@/shared/api/client';
+import '@/shared/ui/styles/global.scss';
 
 // Composition root: the only place that wires the app, features and shared code together.
 const store = createAppStore();
@@ -27,7 +27,7 @@ if (!root) {
 createRoot(root).render(
     <StrictMode>
         <Provider store={store}>
-            <App />
+            <AppRoutes />
         </Provider>
     </StrictMode>,
 );

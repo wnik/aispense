@@ -1,0 +1,73 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    display: grid;
+    grid-template-areas:
+        'banner'
+        'main';
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100vh;
+
+    @include ds.media-up(md) {
+        grid-template-areas:
+            'banner banner'
+            'sidebar main';
+        grid-template-columns: ds.token(layout, sidebar-width) minmax(0, 1fr);
+    }
+}
+
+.banner {
+    position: sticky;
+    top: 0;
+    z-index: ds.token(layer, sticky);
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: banner;
+    gap: ds.token(space, 2);
+    align-items: center;
+    min-width: 0;
+    padding: ds.token(space, 2) ds.token(space, 3);
+    background: ds.token(color, surface);
+    border-bottom: ds.token(border-width, thin) solid ds.token(color, border-subtle);
+
+    @include ds.media-up(md) {
+        gap: ds.token(space, 3);
+        padding: ds.token(space, 2) ds.token(space, 4);
+    }
+}
+
+.account {
+    margin-left: auto;
+}
+
+.sidebar {
+    display: none;
+
+    @include ds.media-up(md) {
+        display: block;
+        grid-area: sidebar;
+        padding: ds.token(space, 4);
+        background: ds.token(color, surface);
+        border-right: ds.token(border-width, thin) solid ds.token(color, border-subtle);
+    }
+}
+
+.main {
+    grid-area: main;
+    min-width: 0;
+    padding: ds.token(space, 6) ds.token(space, 4);
+
+    &:focus {
+        outline: none;
+    }
+
+    @include ds.media-up(md) {
+        padding: ds.token(space, 6);
+    }
+}
+
+.content {
+    max-width: ds.token(layout, content-max);
+    margin: 0 auto;
+}

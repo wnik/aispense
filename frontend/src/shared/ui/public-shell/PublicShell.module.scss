@@ -1,0 +1,24 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.banner {
+    padding: ds.token(space, 4);
+    background: ds.token(color, surface);
+    border-bottom: ds.token(border-width, thin) solid ds.token(color, border-subtle);
+}
+
+.main {
+    width: 100%;
+    max-width: calc(ds.token(layout, form-max) + 2 * ds.token(space, 4));
+    padding: ds.token(space, 6) ds.token(space, 4);
+    margin: 0 auto;
+
+    &:focus {
+        outline: none;
+    }
+}

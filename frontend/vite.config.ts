@@ -16,8 +16,14 @@ const devHttps =
               },
           };
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
     plugins: [react()],
+    css: {
+        // Short hashed class names in production, readable ones while developing.
+        modules: {
+            generateScopedName: command === 'build' ? '_[hash:base64:6]' : '[name]__[local]',
+        },
+    },
     resolve: {
         alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
@@ -36,5 +42,11 @@ export default defineConfig({
     },
     build: {
         outDir: 'dist',
+        // One CSS file per JS chunk, minified by Lightning CSS for browsers with native
+        // light-dark(), so the production CSS behaves like the CSS the e2e suite tests.
+        cssCodeSplit: true,
+        cssMinify: 'lightningcss',
+        cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'],
+        reportCompressedSize: true,
     },
-});
+}));

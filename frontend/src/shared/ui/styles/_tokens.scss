@@ -1,0 +1,160 @@
+// Every design literal of the UI lives here. Components read them through token($group, $name)
+// (see _functions.scss); _theme.scss turns each map into CSS custom properties.
+
+// Colours: one (light, dark) pair each, emitted as light-dark(light, dark).
+// Text pairs meet 4.5:1 and control borders, focus ring and icons 3:1 on bg, surface and
+// surface-raised (WCAG 1.4.3, 1.4.11).
+$colors: (
+    bg: (
+        light: #f8fafc,
+        dark: #0b1120,
+    ),
+    surface: (
+        light: #ffffff,
+        dark: #111827,
+    ),
+    surface-raised: (
+        light: #ffffff,
+        dark: #1f2937,
+    ),
+    text: (
+        light: #0f172a,
+        dark: #e2e8f0,
+    ),
+    text-muted: (
+        light: #475569,
+        dark: #94a3b8,
+    ),
+    border: (
+        light: #64748b,
+        dark: #94a3b8,
+    ),
+    border-subtle: (
+        light: #e2e8f0,
+        dark: #334155,
+    ),
+    primary: (
+        light: #1d4ed8,
+        dark: #60a5fa,
+    ),
+    primary-hover: (
+        light: #1e40af,
+        dark: #93c5fd,
+    ),
+    on-primary: (
+        light: #ffffff,
+        dark: #0b1120,
+    ),
+    focus-ring: (
+        light: #1d4ed8,
+        dark: #60a5fa,
+    ),
+    danger: (
+        light: #b91c1c,
+        dark: #f87171,
+    ),
+    danger-surface: (
+        light: #fef2f2,
+        dark: #2a1215,
+    ),
+    overlay: (
+        light: rgb(15 23 42 / 50%),
+        dark: rgb(0 0 0 / 60%),
+    ),
+    shadow: (
+        light: rgb(15 23 42 / 12%),
+        dark: rgb(0 0 0 / 50%),
+    ),
+);
+
+$space: (
+    1: 0.25rem,
+    2: 0.5rem,
+    3: 0.75rem,
+    4: 1rem,
+    5: 1.5rem,
+    6: 2rem,
+    7: 3rem,
+    8: 4rem,
+);
+
+$font-families: (
+    sans: (
+        system-ui,
+        -apple-system,
+        Roboto,
+        Arial,
+        sans-serif,
+    ),
+);
+
+$font-sizes: (
+    sm: 0.875rem,
+    md: 1rem,
+    lg: 1.125rem,
+    xl: 1.5rem,
+    '2xl': 2rem,
+);
+
+$font-weights: (
+    regular: 400,
+    semibold: 600,
+    bold: 700,
+);
+
+$line-heights: (
+    tight: 1.25,
+    normal: 1.5,
+);
+
+$radii: (
+    sm: 0.25rem,
+    md: 0.5rem,
+    lg: 0.75rem,
+    full: 9999px,
+);
+
+// Geometry only: the colour comes from the shadow colour token, so shadows follow the theme.
+$shadows: (
+    sm: 0 1px 2px,
+    md: 0 4px 12px,
+    lg: 0 12px 32px,
+);
+
+$border-widths: (
+    thin: 1px,
+    thick: 2px,
+);
+
+$focus: (
+    ring-width: 2px,
+    ring-offset: 2px,
+);
+
+$icon-sizes: (
+    md: 1.25rem,
+    lg: 3rem,
+);
+
+$durations: (
+    fast: 150ms,
+    spin: 800ms,
+);
+
+$layout: (
+    sidebar-width: 15rem,
+    content-max: 60rem,
+    form-max: 26rem,
+    popover-max: 20rem,
+    // Touch target of buttons and fields (WCAG 2.5.5 enhanced target size).
+    control-min-height: 2.75rem,
+);
+
+$opacities: (
+    disabled: 0.7,
+);
+
+$layers: (
+    sticky: 10,
+    overlay: 100,
+);

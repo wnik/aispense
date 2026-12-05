@@ -1,0 +1,22 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    position: absolute;
+    top: ds.token(space, 2);
+    left: ds.token(space, 2);
+    z-index: ds.token(layer, overlay);
+    padding: ds.token(space, 2) ds.token(space, 4);
+    font-weight: ds.token(font-weight, semibold);
+    color: ds.token(color, on-primary);
+    background: ds.token(color, primary);
+    border-radius: ds.token(radius, md);
+    transform: translateY(-200%);
+
+    &:focus {
+        transform: none;
+    }
+
+    &:focus-visible {
+        @include ds.focus-ring;
+    }
+}

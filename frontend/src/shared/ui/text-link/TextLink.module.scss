@@ -1,0 +1,15 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    font-weight: ds.token(font-weight, semibold);
+    color: ds.token(color, primary);
+    text-decoration: underline;
+
+    &:hover {
+        color: ds.token(color, primary-hover);
+    }
+
+    &:focus-visible {
+        @include ds.focus-ring;
+    }
+}

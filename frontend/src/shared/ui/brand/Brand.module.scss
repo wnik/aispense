@@ -1,0 +1,16 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    @include ds.icon;
+
+    display: inline-flex;
+    gap: ds.token(space, 2);
+    align-items: center;
+    font-size: ds.token(font-size, lg);
+    font-weight: ds.token(font-weight, bold);
+    color: ds.token(color, text);
+
+    svg {
+        color: ds.token(color, primary);
+    }
+}

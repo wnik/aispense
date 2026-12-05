@@ -1,0 +1,6 @@
+// The design system for component modules: @use '@/shared/ui/styles' as ds;
+// Partials only: nothing here emits CSS on its own.
+@forward 'tokens';
+@forward 'breakpoints';
+@forward 'functions';
+@forward 'mixins';

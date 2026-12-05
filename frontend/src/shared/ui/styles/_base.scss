@@ -1,0 +1,40 @@
+@use 'functions' as f;
+@use 'mixins';
+
+// Document-wide defaults; everything else is styled by component modules.
+@mixin emit-base {
+    *,
+    *::before,
+    *::after {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        font-family: f.token(font-family, sans);
+        font-size: f.token(font-size, md);
+        line-height: f.token(line-height, normal);
+        color: f.token(color, text);
+        background: f.token(color, bg);
+    }
+
+    h1,
+    h2,
+    p {
+        margin: 0;
+    }
+
+    :focus-visible {
+        @include mixins.focus-ring;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0s !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0s !important;
+        }
+    }
+}

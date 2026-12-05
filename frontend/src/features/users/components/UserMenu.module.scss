@@ -1,0 +1,17 @@
+@use '@/shared/ui/styles' as ds;
+
+.signedInAs {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: ds.token(font-size, sm);
+    color: ds.token(color, text-muted);
+}
+
+.email {
+    min-width: 0;
+    font-size: ds.token(font-size, md);
+    font-weight: ds.token(font-weight, semibold);
+    color: ds.token(color, text);
+    overflow-wrap: anywhere;
+}

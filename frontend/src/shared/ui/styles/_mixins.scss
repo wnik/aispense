@@ -1,0 +1,24 @@
+@use 'functions' as f;
+
+// The visible focus indicator of every interactive element.
+@mixin focus-ring {
+    outline: f.token(focus, ring-width) solid f.token(color, focus-ring);
+    outline-offset: f.token(focus, ring-offset);
+}
+
+// A raised panel: cards and popovers.
+@mixin surface($shadow: md) {
+    background: f.token(color, surface-raised);
+    border: f.token(border-width, thin) solid f.token(color, border-subtle);
+    border-radius: f.token(radius, lg);
+    box-shadow: f.token(shadow, $shadow);
+}
+
+// A decorative lucide icon (inline SVG drawn with currentColor) inside a component.
+@mixin icon($size: md) {
+    svg {
+        flex: none;
+        width: f.token(icon-size, $size);
+        height: f.token(icon-size, $size);
+    }
+}

@@ -1,0 +1,18 @@
+@use '@/shared/ui/styles' as ds;
+
+.popover {
+    @include ds.surface(lg);
+
+    width: min(ds.token(layout, popover-max), calc(100vw - 2 * ds.token(space, 4)));
+}
+
+.dialog {
+    display: flex;
+    flex-direction: column;
+    gap: ds.token(space, 3);
+    padding: ds.token(space, 4);
+
+    &:focus-visible {
+        @include ds.focus-ring;
+    }
+}

@@ -1,0 +1,7 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: ds.token(space, 4);
+}

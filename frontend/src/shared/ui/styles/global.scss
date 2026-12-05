@@ -1,0 +1,6 @@
+// The only global stylesheet, imported once by main.tsx: the theme's custom properties and the base rules.
+@use 'theme';
+@use 'base';
+
+@include theme.emit-theme;
+@include base.emit-base;

@@ -1,0 +1,24 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    display: flex;
+    gap: ds.token(space, 2);
+    align-items: center;
+    color: ds.token(color, text-muted);
+}
+
+.spinner {
+    flex: none;
+    width: ds.token(icon-size, md);
+    height: ds.token(icon-size, md);
+    border: ds.token(border-width, thick) solid ds.token(color, border);
+    border-top-color: ds.token(color, primary);
+    border-radius: ds.token(radius, full);
+    animation: spin ds.token(duration, spin) linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(1turn);
+    }
+}

@@ -1,0 +1,22 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    @include ds.icon;
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: ds.token(space, 3);
+    align-items: center;
+    padding: ds.token(space, 3) ds.token(space, 4);
+    color: ds.token(color, danger);
+    background: ds.token(color, danger-surface);
+    border: ds.token(border-width, thin) solid ds.token(color, danger);
+    border-radius: ds.token(radius, md);
+}
+
+.message {
+    flex: 1 1 0;
+    min-width: 0;
+    color: ds.token(color, text);
+    overflow-wrap: anywhere;
+}
