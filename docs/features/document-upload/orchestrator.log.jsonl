@@ -1,0 +1,16 @@
+{"ts":"2026-12-05T21:07:22.643Z","event":"branch","branch":"feature/document-upload"}
+{"ts":"2026-12-05T21:07:22.647Z","event":"session-begin","stage":"research","agent":"researcher","iteration":0}
+{"ts":"2026-12-05T21:07:22.868Z","event":"session-start","stage":"research","sessionId":"30105df8-a6da-413f-b242-95527a5dbd37"}
+{"ts":"2026-12-05T21:08:17.068Z","event":"handoff-requested","stage":"research","percent":50,"handoffPath":"docs/features/document-upload/handoffs/HANDOFF-document-upload-researcher-01.md"}
+{"ts":"2026-12-05T21:09:02.554Z","event":"session-end","stage":"research","sessionId":"30105df8-a6da-413f-b242-95527a5dbd37","endedBy":"handoff","percent":56,"costUsd":0.6357057000000002}
+{"ts":"2026-12-05T21:09:02.556Z","event":"session-begin","stage":"research","agent":"researcher","handoffIn":"docs/features/document-upload/handoffs/HANDOFF-document-upload-researcher-01.md","iteration":0}
+{"ts":"2026-12-05T21:09:02.786Z","event":"session-start","stage":"research","sessionId":"0dfeb198-a3b3-400b-a870-5403fd74bcdf"}
+{"ts":"2026-12-05T21:10:04.596Z","event":"session-end","stage":"research","sessionId":"0dfeb198-a3b3-400b-a870-5403fd74bcdf","endedBy":"completed","percent":24,"costUsd":0.27524170000000003}
+{"ts":"2026-12-05T21:10:04.600Z","event":"stage-finished","stage":"research","status":"BLOCKED"}
+{"ts":"2026-12-05T21:10:04.601Z","event":"awaiting-answer","stage":"research"}
+{"ts":"2026-12-05T21:12:51.554Z","event":"answers-received","stage":"research"}
+{"ts":"2026-12-05T21:12:51.565Z","event":"branch","branch":"feature/document-upload"}
+{"ts":"2026-12-05T21:12:51.569Z","event":"session-begin","stage":"research","agent":"researcher","iteration":0}
+{"ts":"2026-12-05T21:12:51.980Z","event":"session-start","stage":"research","sessionId":"1fc314fb-a101-4008-a4b1-9229eb52d643"}
+{"ts":"2026-12-05T21:13:54.113Z","event":"session-end","stage":"research","sessionId":"1fc314fb-a101-4008-a4b1-9229eb52d643","endedBy":"completed","percent":29,"costUsd":0.3209336}
+{"ts":"2026-12-05T21:13:54.116Z","event":"stage-finished","stage":"research","status":"DONE"}
