@@ -63,7 +63,7 @@ Example: `backend/src/Expense/Domain/Expense.php`, `backend/src/Expense/Applicat
 - Hexagonal/DDD: the domain core is framework-agnostic; infrastructure (HTTP, Doctrine, external services) sits behind ports and adapters; the application layer orchestrates use cases.
 - SOLID.
 - OWASP: validate and sanitize all input, use parameterized queries only, enforce authN/authZ on every endpoint, never log or return secrets.
-- Authentication: the JWT travels only in the `__Host-jwt` cookie (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`), set by `/api/login_check` and deleted by `POST /api/logout` (`lexik_jwt_authentication.yaml`, parameter `app.jwt_cookie`). Never return a token in a response body or accept one from a header or query string. Controllers with constructor dependencies carry `#[AsController]`.
+- Authentication: the JWT travels only in the `__Host-jwt` cookie (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`), set by `POST /api/sessions` (sign in) and deleted by `DELETE /api/sessions/current` (sign out) (`lexik_jwt_authentication.yaml`, parameter `app.jwt_cookie`). Never return a token in a response body or accept one from a header or query string. Controllers with constructor dependencies carry `#[AsController]`.
 - No N+1 queries: eager-load or batch related data.
 - Paginate every list endpoint. No unbounded queries.
 - Wrap multi-step writes in transactions and roll back on failure.

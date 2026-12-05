@@ -64,7 +64,7 @@ Example: `frontend/src/features/users/` (the sign-in module). ESLint enforces th
 - Before you finish, `docker compose run --rm frontend npm run qa` must exit 0: Prettier, ESLint (zero warnings), the TypeScript check and jscpd. Run `npm run format` and `npm run lint:fix` to fix what they can. Paste the summary of each tool into `## Static analysis`.
 - Do not commit. The orchestrator commits after review.
 - SOLID for components, hooks and services. Keep business logic out of presentational components.
-- OWASP: no XSS (no unsanitized `dangerouslySetInnerHTML`), validate user input, no secrets in client code, never handle the JWT: it is an HttpOnly cookie the backend sets and deletes; do not read, store or send a token from JavaScript (`localStorage`, `sessionStorage`, readable cookies, `Authorization` headers). Find out whether a user is signed in with `GET /api/me`, sign out with `POST /api/logout`.
+- OWASP: no XSS (no unsanitized `dangerouslySetInnerHTML`), validate user input, no secrets in client code, never handle the JWT: it is an HttpOnly cookie the backend sets and deletes; do not read, store or send a token from JavaScript (`localStorage`, `sessionStorage`, readable cookies, `Authorization` headers). Sign in with `POST /api/sessions`, find out whether a user is signed in with `GET /api/users/me`, sign out with `DELETE /api/sessions/current`; the OpenAPI spec (dev: `/api/docs`) describes every endpoint.
 - WCAG 2.1 AA: semantic HTML, labels, keyboard navigation, focus management, ARIA only where needed.
 - Handle loading, error and empty states for every async operation.
 - Paginate or virtualize long lists.
