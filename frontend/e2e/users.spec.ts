@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import {
     countRequests,
+    CURRENT_SESSION,
+    CURRENT_USER,
     DESKTOP,
     EMAIL,
     expectNoWcagViolations,
@@ -9,8 +11,10 @@ import {
     MOBILE,
     openUserMenu,
     PASSWORD,
+    recordOrigins,
     SESSION_COOKIE,
     sessionCookie,
+    SESSIONS,
     signIn,
     signInButton,
     signOut,
@@ -19,8 +23,6 @@ import {
 } from './helpers';
 
 // The users module end to end: sign-in, user menu, sign-out and the session cookie.
-const LOGIN_CHECK = '/api/login_check';
-const LOGOUT = '/api/logout';
 
 test.use({ viewport: DESKTOP });
 
@@ -41,7 +43,7 @@ test.describe('users: sign-in', () => {
     });
 
     test('Enter signs in with one request and lands on the dashboard', async ({ page }) => {
-        const logins = countRequests(page, 'POST', LOGIN_CHECK);
+        const logins = countRequests(page, 'POST', SESSIONS);
         await page.goto('/login');
         await fillSignInForm(page);
 
@@ -53,7 +55,7 @@ test.describe('users: sign-in', () => {
     });
 
     test('empty or malformed input is not sent', async ({ page }) => {
-        const logins = countRequests(page, 'POST', LOGIN_CHECK);
+        const logins = countRequests(page, 'POST', SESSIONS);
         await page.goto('/login');
         const email = page.getByLabel('Email');
 
@@ -73,7 +75,7 @@ test.describe('users: sign-in', () => {
     test('while signing in the button is disabled, progress is announced and repeats are ignored', async ({
         page,
     }) => {
-        const logins = countRequests(page, 'POST', LOGIN_CHECK);
+        const logins = countRequests(page, 'POST', SESSIONS);
         await page.goto('/login');
         await fillSignInForm(page);
         const restore = await throttleNetwork(page);
@@ -159,19 +161,16 @@ test.describe('users: session cookie', () => {
 
     test('the session survives a reload', async ({ page }) => {
         await signIn(page);
+        const sessionChecks = countRequests(page, 'GET', CURRENT_USER);
 
         await page.reload();
 
         await expect(heading(page, 'Dashboard')).toBeFocused();
+        expect(sessionChecks()).toBe(1);
     });
 
     test('every request goes to the app origin', async ({ page, baseURL }) => {
-        const origins = new Set<string>();
-        page.on('request', (request) => {
-            if (!request.url().startsWith('data:')) {
-                origins.add(new URL(request.url()).origin);
-            }
-        });
+        const origins = recordOrigins(page);
 
         await signIn(page);
         await signOut(page);
@@ -181,7 +180,7 @@ test.describe('users: session cookie', () => {
     });
 
     test('the API refuses requests without a session', async ({ request }) => {
-        const response = await request.get('/api/me');
+        const response = await request.get(CURRENT_USER);
 
         expect(response.status()).toBe(401);
         expect(await response.json()).toMatchObject({ code: 401 });
@@ -195,7 +194,7 @@ test.describe('users: user menu and sign-out', () => {
     ] as const) {
         test(`the user menu shows the user and signs out (${name})`, async ({ page, context }) => {
             await page.setViewportSize(viewport);
-            const logouts = countRequests(page, 'POST', LOGOUT);
+            const logouts = countRequests(page, 'DELETE', CURRENT_SESSION);
             await signIn(page);
 
             const menu = await openUserMenu(page);
@@ -215,7 +214,7 @@ test.describe('users: user menu and sign-out', () => {
     test('signing out twice while pending sends one request and announces progress', async ({
         page,
     }) => {
-        const logouts = countRequests(page, 'POST', LOGOUT);
+        const logouts = countRequests(page, 'DELETE', CURRENT_SESSION);
         await signIn(page);
         const menu = await openUserMenu(page);
         const restore = await throttleNetwork(page);

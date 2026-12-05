@@ -1,17 +1,17 @@
-/** Sign-in form input, sent to POST /api/login_check. Never kept in the store. */
+/** Sign-in form input, sent to POST /api/sessions. Never kept in the store. */
 export interface Credentials {
     email: string;
     password: string;
 }
 
-/** The signed-in user, as returned by GET /api/me. */
+/** The signed-in user, as returned by GET /api/users/me. */
 export interface User {
     email: string;
     roles?: string[];
 }
 
 /**
- * 'checking' until GET /api/me answers on start-up (the JWT cookie is invisible to JavaScript);
+ * 'checking' until GET /api/users/me answers on start-up (the JWT cookie is invisible to JavaScript);
  * 'checkFailed' when it could not answer (no response or a server error), which is not signed out.
  */
 export type SessionStatus = 'checking' | 'checkFailed' | 'signedIn' | 'signedOut';

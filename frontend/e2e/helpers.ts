@@ -16,6 +16,13 @@ export const DESKTOP = { width: 1280, height: 800 };
 export const MOBILE = { width: 360, height: 740 };
 export const NARROW = { width: 320, height: 740 };
 
+/** The REST resources of the users module, as the browser requests them. */
+export const SESSIONS = '/api/sessions';
+export const CURRENT_SESSION = '/api/sessions/current';
+export const CURRENT_USER = '/api/users/me';
+/** Route pattern for the session check (GET /api/users/me) used by page.route/unroute. */
+export const SESSION_CHECK_ROUTE = `**${CURRENT_USER}`;
+
 const WCAG_21_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const SLOW_LATENCY_MS = 2500;
 
@@ -99,7 +106,7 @@ export async function expectNoWcagViolations(page: Page): Promise<void> {
     expect(results.violations).toEqual([]);
 }
 
-/** Counts the requests the browser sends to an API path, e.g. POST /api/login_check. */
+/** Counts the requests the browser sends to an API path, e.g. POST /api/sessions. */
 export function countRequests(page: Page, method: string, path: string): () => number {
     let count = 0;
     page.on('request', (request) => {
@@ -108,6 +115,17 @@ export function countRequests(page: Page, method: string, path: string): () => n
         }
     });
     return () => count;
+}
+
+/** Records the origin of every request the page sends (data: URLs aside). */
+export function recordOrigins(page: Page): Set<string> {
+    const origins = new Set<string>();
+    page.on('request', (request) => {
+        if (!request.url().startsWith('data:')) {
+            origins.add(new URL(request.url()).origin);
+        }
+    });
+    return origins;
 }
 
 /** Slows every request of the page down with Chromium's network emulation; returns the undo. */
@@ -128,19 +146,19 @@ export async function throttleNetwork(page: Page): Promise<() => Promise<void>> 
 }
 
 /**
- * Holds the real GET /api/me back before the browser sends it (the answer itself is the
+ * Holds the real GET /api/users/me back before the browser sends it (the answer itself is the
  * server's). Network emulation would also slow down every module of the dev server.
  */
 export async function delaySessionCheck(page: Page): Promise<void> {
-    await page.route('**/api/me', async (route) => {
+    await page.route(SESSION_CHECK_ROUTE, async (route) => {
         await new Promise((resolve) => setTimeout(resolve, SLOW_LATENCY_MS));
         await route.continue();
     });
 }
 
-/** Makes the browser fail GET /api/me as if the server could not be reached. */
+/** Makes the browser fail GET /api/users/me as if the server could not be reached. */
 export async function blockSessionCheck(page: Page): Promise<void> {
-    await page.route('**/api/me', (route) => route.abort('connectionfailed'));
+    await page.route(SESSION_CHECK_ROUTE, (route) => route.abort('connectionfailed'));
 }
 
 export async function expectNoHorizontalScroll(page: Page): Promise<void> {

@@ -51,7 +51,7 @@ function* loadCurrentUser(): SagaIterator {
     try {
         yield* put(currentUserLoaded(yield* call(fetchMe)));
     } catch {
-        // The sign-in already succeeded: the email typed is shown until /me answers.
+        // The sign-in already succeeded: the email typed is shown until /users/me answers.
     }
 }
 

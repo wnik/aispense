@@ -6,6 +6,7 @@ import {
     EMAIL,
     fillSignInForm,
     heading,
+    SESSION_CHECK_ROUTE,
     signIn,
     signInButton,
     signOut,
@@ -76,7 +77,7 @@ test.describe('app: session check', () => {
         await expect(page).toHaveURL('/');
         await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
 
-        await page.unroute('**/api/me');
+        await page.unroute(SESSION_CHECK_ROUTE);
         await page.getByRole('button', { name: 'Try again' }).click();
         await expect(heading(page, 'Dashboard')).toBeVisible();
         await expect(page).toHaveURL('/');

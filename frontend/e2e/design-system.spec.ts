@@ -8,6 +8,7 @@ import {
     menuButton,
     MOBILE,
     resolvedToken,
+    SESSION_CHECK_ROUTE,
     signIn,
     signInButton,
     storedItems,
@@ -134,7 +135,7 @@ for (const colorScheme of THEMES) {
             await blockSessionCheck(page);
             await page.reload();
             await expect(heading(page, 'Connection problem')).toBeVisible();
-            await page.unroute('**/api/me');
+            await page.unroute(SESSION_CHECK_ROUTE);
             await tabTo(page, page.getByRole('button', { name: 'Try again' }));
             await page.keyboard.press('Enter');
             await expect(heading(page, 'Dashboard')).toBeFocused();
