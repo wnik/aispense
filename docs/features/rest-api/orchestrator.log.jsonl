@@ -124,3 +124,5 @@
 {"ts":"2026-12-05T21:05:55.349Z","event":"handoff-requested","stage":"docs","percent":50,"handoffPath":"docs/features/rest-api/handoffs/HANDOFF-rest-api-doc-writer-01.md"}
 {"ts":"2026-12-05T21:06:05.511Z","event":"session-end","stage":"docs","sessionId":"f2b970eb-0e0a-4c4b-b4fe-28c35fa49cff","endedBy":"completed","percent":51,"costUsd":0.5648422}
 {"ts":"2026-12-05T21:06:05.514Z","event":"stage-finished","stage":"docs","status":"DONE"}
+{"ts":"2026-12-05T21:06:05.572Z","event":"committed","stage":"docs"}
+{"ts":"2026-12-05T21:06:05.573Z","event":"done","totalCostUsd":20.69}
