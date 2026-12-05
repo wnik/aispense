@@ -1,0 +1,35 @@
+# Bounded-context rules. Run: composer deptrac
+# Every class lives in a context: src/<Context>/. Contexts are isolated: one context may use
+# another only through that context's Contract (src/<Context>/Contract/: facade interfaces,
+# DTOs, integration events) and the Shared kernel (src/Shared/: no business rules of any
+# context). Shared depends on no context.
+#
+# Adding a context <Name>: add the layers <Name> and <Name>Contract below (copy Identity),
+# a ruleset entry, and list <Name>Contract under each context that may use it.
+# tests/Architecture/BoundedContextsTest.php fails for a src/ folder that is not listed here.
+deptrac:
+    paths:
+        - ./src
+    exclude_files:
+        - '#.*Kernel\.php$#'
+    layers:
+        - name: Shared
+          collectors:
+              - type: classLike
+                value: ^App\\Shared\\.*
+
+        - name: Identity
+          collectors:
+              - type: classLike
+                value: ^App\\Identity\\(?!Contract\\).*
+        - name: IdentityContract
+          collectors:
+              - type: classLike
+                value: ^App\\Identity\\Contract\\.*
+    ruleset:
+        Shared: ~
+        Identity:
+            - IdentityContract
+            - Shared
+        IdentityContract:
+            - Shared

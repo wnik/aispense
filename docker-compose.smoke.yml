@@ -1,0 +1,62 @@
+# Production smoke test: the production images and docker-compose.prod.yml, isolated (own
+# project, throwaway secrets and JWT keys, no host ports), checked by smoke/prod-smoke.sh.
+#
+#   docker compose --env-file smoke/smoke.env -f docker-compose.prod.yml -f docker-compose.smoke.yml run --rm --build smoke
+#   docker compose --env-file smoke/smoke.env -f docker-compose.prod.yml -f docker-compose.smoke.yml down -v
+#
+# `run` returns the smoke result and fails when a setup step (migrate, keys, user) fails.
+# Evidence for a feature: add -e SMOKE_REPORT=/docs/features/<feature>/evidence/prod-smoke.txt
+
+name: aispense-smoke
+
+x-smoke-user: &smoke-user
+    SMOKE_EMAIL: smoke@example.com
+    SMOKE_PASSWORD: smoke-password-123
+
+services:
+    # The smoke user, after the migrations (which also generate this project's own throwaway
+    # JWT keys) and before the backend.
+    smoke-setup:
+        build:
+            context: ./backend
+            target: prod
+        environment:
+            <<: *smoke-user
+            APP_ENV: prod
+            APP_DEBUG: "0"
+            APP_SECRET: ${APP_SECRET}
+            DATABASE_URL: mysql://aispense:${MYSQL_PASSWORD}@mysql:3306/aispense?serverVersion=8.4.0&charset=utf8mb4
+            JWT_SECRET_KEY: /app/config/jwt/private.pem
+            JWT_PUBLIC_KEY: /app/config/jwt/public.pem
+        command:
+            - sh
+            - -c
+            - printf '%s\n' "$$SMOKE_PASSWORD" | php bin/console app:users:create "$$SMOKE_EMAIL"
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+
+    backend:
+        depends_on:
+            smoke-setup:
+                condition: service_completed_successfully
+
+    frontend:
+        ports: !reset []
+
+    smoke:
+        image: curlimages/curl:8.17.0
+        user: root
+        # Shares the frontend's network namespace: http://localhost is nginx, where the
+        # Secure session cookie works without HTTPS.
+        network_mode: service:frontend
+        environment:
+            <<: *smoke-user
+            SMOKE_REPORT: ${SMOKE_REPORT:-}
+        entrypoint: ["sh", "/smoke/prod-smoke.sh"]
+        volumes:
+            - ./smoke:/smoke:ro
+            - ./docs:/docs
+        depends_on:
+            frontend:
+                condition: service_started

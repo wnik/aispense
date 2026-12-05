@@ -1,0 +1,83 @@
+# Development setup: MySQL + Symfony backend (built-in server, hot reload)
+# + React/Vite dev server with /api proxied to the backend.
+#
+#   docker compose up --build
+#
+# Frontend: http://localhost:5173   Backend: http://localhost:8000
+
+services:
+    mysql:
+        image: mysql:8.4
+        restart: unless-stopped
+        environment:
+            MYSQL_DATABASE: aispense
+            MYSQL_USER: aispense
+            MYSQL_PASSWORD: aispense
+            MYSQL_ROOT_PASSWORD: root
+        volumes:
+            - mysql_data:/var/lib/mysql
+        ports:
+            - "3306:3306"
+        healthcheck:
+            test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+
+    # Database for the backend integration tests (composer test / qa): kept in memory and
+    # recreated on every test run by tests/bootstrap.php. Never holds real data.
+    mysql-test:
+        image: mysql:8.4
+        environment:
+            MYSQL_DATABASE: aispense_test
+            MYSQL_USER: test
+            MYSQL_PASSWORD: test
+            MYSQL_ROOT_PASSWORD: root
+        tmpfs:
+            - /var/lib/mysql
+        healthcheck:
+            test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
+            interval: 3s
+            timeout: 5s
+            retries: 30
+
+    backend:
+        build:
+            context: ./backend
+            target: dev
+        # Dev-only values: nothing here is a real secret. The image's entrypoint generates the
+        # JWT key pair in backend/config/jwt/ (gitignored) on first use.
+        environment:
+            APP_ENV: dev
+            APP_DEBUG: "1"
+            APP_SECRET: dev-only-secret
+            DATABASE_URL: mysql://aispense:aispense@mysql:3306/aispense?serverVersion=8.4.0&charset=utf8mb4
+            JWT_SECRET_KEY: /app/config/jwt/private.pem
+            JWT_PUBLIC_KEY: /app/config/jwt/public.pem
+        volumes:
+            - ./backend:/app
+            - backend_vendor:/app/vendor
+        ports:
+            - "8000:8000"
+        depends_on:
+            mysql:
+                condition: service_healthy
+            mysql-test:
+                condition: service_healthy
+
+    frontend:
+        build:
+            context: ./frontend
+            target: dev
+        volumes:
+            - ./frontend:/app
+            - frontend_node_modules:/app/node_modules
+        ports:
+            - "5173:5173"
+        depends_on:
+            - backend
+
+volumes:
+    mysql_data:
+    backend_vendor:
+    frontend_node_modules:

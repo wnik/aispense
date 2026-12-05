@@ -1,0 +1,106 @@
+# End-to-end test stack: a real browser (Playwright) against the real app, API and database.
+# Isolated from the dev stack: its own project name, an in-memory database, no host ports.
+#
+#   docker compose -f docker-compose.e2e.yml run --rm --build e2e
+#   docker compose -f docker-compose.e2e.yml down -v
+#
+# Evidence for a feature: add -e E2E_REPORT_DIR=/docs/features/<feature>/evidence/e2e (HTML report,
+# JUnit XML, screenshots of every test, traces of failures).
+
+name: aispense-e2e
+
+x-e2e-user: &e2e-user
+    # Test-only account, created on start-up; not a secret.
+    E2E_USER_EMAIL: e2e@example.com
+    E2E_USER_PASSWORD: e2e-password-123
+
+services:
+    mysql:
+        image: mysql:8.4
+        environment:
+            MYSQL_DATABASE: aispense
+            MYSQL_USER: e2e
+            MYSQL_PASSWORD: e2e
+            MYSQL_ROOT_PASSWORD: root
+        tmpfs:
+            - /var/lib/mysql
+        healthcheck:
+            test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
+            interval: 3s
+            timeout: 5s
+            retries: 40
+
+    backend:
+        build:
+            context: ./backend
+            target: dev
+        environment:
+            <<: *e2e-user
+            APP_ENV: dev
+            APP_DEBUG: "1"
+            APP_SECRET: e2e-only-secret
+            DATABASE_URL: mysql://e2e:e2e@mysql:3306/aispense?serverVersion=8.4.0&charset=utf8mb4
+            # Throwaway keys generated on start-up, never the real ones in config/jwt/.
+            JWT_SECRET_KEY: /app/var/e2e/jwt/private.pem
+            JWT_PUBLIC_KEY: /app/var/e2e/jwt/public.pem
+        command:
+            - sh
+            - -c
+            - >-
+                composer install --no-interaction --no-progress --quiet
+                && php bin/console lexik:jwt:generate-keypair --skip-if-exists
+                && php bin/console doctrine:migrations:migrate --no-interaction --quiet
+                && printf '%s\n' "$$E2E_USER_PASSWORD" | php bin/console app:users:create "$$E2E_USER_EMAIL"
+                && exec php -S 0.0.0.0:8000 -t public public/index.php
+        volumes:
+            - ./backend:/app
+            - backend_vendor:/app/vendor
+        healthcheck:
+            test: ["CMD", "php", "-r", "exit(@get_headers('http://localhost:8000/api/me') ? 0 : 1);"]
+            interval: 3s
+            timeout: 5s
+            retries: 100
+        depends_on:
+            mysql:
+                condition: service_healthy
+
+    frontend:
+        build:
+            context: ./frontend
+            target: dev
+        command: ["sh", "-c", "npm install --no-audit --no-fund --loglevel=error && exec npm run dev"]
+        volumes:
+            - ./frontend:/app
+            - frontend_node_modules:/app/node_modules
+        healthcheck:
+            test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:5173/"]
+            interval: 3s
+            timeout: 5s
+            retries: 100
+        depends_on:
+            backend:
+                condition: service_healthy
+
+    e2e:
+        # Must match the @playwright/test version in frontend/package.json.
+        image: mcr.microsoft.com/playwright:v1.65.2-noble
+        # Shares the frontend's network namespace: the browser opens http://localhost:5173,
+        # where browsers accept the Secure session cookie without HTTPS.
+        network_mode: service:frontend
+        working_dir: /app
+        environment:
+            <<: *e2e-user
+            CI: "1"
+            E2E_REPORT_DIR: ${E2E_REPORT_DIR:-e2e-report}
+        command: ["npx", "playwright", "test"]
+        volumes:
+            - ./frontend:/app
+            - frontend_node_modules:/app/node_modules
+            - ./docs:/docs
+        depends_on:
+            frontend:
+                condition: service_healthy
+
+volumes:
+    backend_vendor:
+    frontend_node_modules:

@@ -1,0 +1,20 @@
+# Static analysis. Run: composer phpstan
+# Do not lower the level, add ignoreErrors or a baseline to make a change pass:
+# fix the code. A justified exception needs a reviewer-approved note in be-changes.md.
+parameters:
+    level: max
+    paths:
+        - src
+        - tests
+        - migrations
+    reportUnmatchedIgnoredErrors: true
+    treatPhpDocTypesAsCertain: false
+    checkUninitializedProperties: true
+    checkMissingCallableSignature: true
+    checkTooWideReturnTypesInProtectedAndPublicMethods: true
+    checkImplicitMixed: true
+    checkBenevolentUnionTypes: true
+    reportPossiblyNonexistentGeneralArrayOffset: true
+    reportPossiblyNonexistentConstantArrayOffset: true
+    reportAnyTypeWideningInVarTag: true
+    tmpDir: var/cache/phpstan

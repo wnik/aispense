@@ -1,0 +1,18 @@
+api_login_check:
+    path: /api/login_check
+
+api_me:
+    path: /api/me
+    controller: App\Identity\Infrastructure\Http\MeController
+    methods: [GET]
+
+api_logout:
+    path: /api/logout
+    controller: App\Identity\Infrastructure\Http\LogoutController
+    methods: [POST]
+
+# Test only: a route that fails, so integration tests can check the 500 response.
+when@test:
+    test_failure:
+        path: /api/test/failure
+        controller: App\Tests\Integration\Shared\Fixture\FailingController

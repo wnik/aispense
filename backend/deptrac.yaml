@@ -1,0 +1,49 @@
+# Hexagonal / DDD layer rules, the same in every bounded context. Run: composer deptrac
+# Layout: src/<Context>/{Domain,Application,Infrastructure}/ (see deptrac.contexts.yaml).
+# Dependencies point inward: Infrastructure -> Application -> Domain.
+# The Domain depends on nothing but itself (no Symfony, Doctrine or other vendor code).
+# The Application layer may use PSR interfaces (e.g. Psr\Log\LoggerInterface), not the framework.
+# A context's Contract (its public API for other contexts) holds plain DTOs and interfaces.
+deptrac:
+    paths:
+        - ./src
+    exclude_files:
+        - '#.*Kernel\.php$#'
+    layers:
+        - name: Domain
+          collectors:
+              - type: classLike
+                value: ^App\\[^\\]+\\Domain\\.*
+        - name: Application
+          collectors:
+              - type: classLike
+                value: ^App\\[^\\]+\\Application\\.*
+        - name: Infrastructure
+          collectors:
+              - type: classLike
+                value: ^App\\[^\\]+\\Infrastructure\\.*
+        - name: Contract
+          collectors:
+              - type: classLike
+                value: ^App\\[^\\]+\\Contract\\.*
+        - name: Framework
+          collectors:
+              - type: classLike
+                value: ^(Symfony|Doctrine|Lexik)\\.*
+        - name: Psr
+          collectors:
+              - type: classLike
+                value: ^Psr\\.*
+    ruleset:
+        Domain: ~
+        Contract: ~
+        Application:
+            - Domain
+            - Contract
+            - Psr
+        Infrastructure:
+            - Application
+            - Domain
+            - Contract
+            - Framework
+            - Psr

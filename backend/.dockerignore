@@ -1,0 +1,8 @@
+vendor/
+var/
+config/jwt/*.pem
+.env
+.env.*
+!.env.example
+.deptrac.cache*
+.git

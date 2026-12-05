@@ -1,0 +1,17 @@
+doctrine:
+    dbal:
+        url: '%env(resolve:DATABASE_URL)%'
+    orm:
+        # PHP 8.4+ native lazy objects (Doctrine ORM 3.x; Symfony 8 removed the lazy ghost proxies).
+        enable_native_lazy_objects: true
+        auto_mapping: true
+        # One mapping per bounded context, always in its Infrastructure layer: the Domain stays
+        # free of Doctrine (domain entities are mapped with XML in
+        # src/<Context>/Infrastructure/Persistence/Doctrine/).
+        mappings:
+            IdentitySecurity:
+                type: attribute
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Identity/Infrastructure/Security'
+                prefix: 'App\Identity\Infrastructure\Security'
+                alias: IdentitySecurity

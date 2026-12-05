@@ -1,0 +1,150 @@
+# aispense — AI Expense
+
+An expense management application. Users scan receipts, invoices and bills, and get
+AI-powered visualizations, reports and other insights.
+
+## Quick start
+
+You need only Docker.
+
+```sh
+docker compose up --build
+```
+
+Open http://localhost:5173. The first start installs dependencies, generates a dev JWT key
+pair (`backend/config/jwt/`, gitignored) and applies the database migrations.
+
+There is no sign-up yet. Create a user:
+
+```sh
+printf '%s\n' 'your-password' | docker compose run --rm -T backend bin/console app:users:create you@example.com
+```
+
+| Service | URL |
+|---|---|
+| Frontend (Vite, `/api` proxied to the backend) | http://localhost:5173 |
+| Backend (Symfony) | http://localhost:8000 |
+| MySQL (`aispense` / `aispense`) | localhost:3306 |
+
+## Architecture
+
+![Architecture diagram](docs/architecture.svg)
+
+React 19 + Redux Toolkit + redux-saga (TypeScript) in `frontend/`; PHP 8.5 + Symfony 7 +
+Doctrine + MySQL 8.4 in `backend/`, hexagonal with one folder per bounded context. The
+JWT lives only in an HttpOnly `__Host-jwt` cookie. Rules and standards: `AGENTS.md`.
+
+The diagram is generated from the Mermaid source below, which the architect agent updates
+in every feature. After editing it by hand (only between the markers), run
+`npm run diagram` in `orchestrator/`.
+
+<details>
+<summary>Mermaid source</summary>
+
+<!-- architecture-diagram:start -->
+```mermaid
+flowchart TB
+    user(["User (browser)"])
+
+    subgraph FE["Frontend: React SPA"]
+        users["users: sign-in, session"]
+    end
+
+    proxy["nginx (prod) / Vite proxy (dev): one origin, /api"]
+
+    subgraph BE["Backend: Symfony API"]
+        identity["Identity: users, JWT auth"]
+        shared["Shared kernel: JSON errors"]
+    end
+
+    db[("MySQL")]
+
+    user --> FE
+    FE -->|"HTTP + __Host-jwt cookie"| proxy
+    proxy --> BE
+    identity --> db
+```
+<!-- architecture-diagram:end -->
+
+</details>
+
+## Everyday commands
+
+```sh
+# Backend: lint + static analysis + tests / tests only
+docker compose run --rm backend composer qa
+docker compose run --rm backend composer test
+
+# Frontend: format + lint + type check + copy-paste check
+docker compose run --rm frontend npm run qa
+
+# End-to-end tests (Playwright + axe), report in frontend/e2e-report/
+docker compose -f docker-compose.e2e.yml run --rm --build e2e
+docker compose -f docker-compose.e2e.yml down -v
+
+# Production smoke test (production images, throwaway secrets)
+docker compose --env-file smoke/smoke.env -f docker-compose.prod.yml -f docker-compose.smoke.yml run --rm --build smoke
+docker compose --env-file smoke/smoke.env -f docker-compose.prod.yml -f docker-compose.smoke.yml down -v
+
+# Database migration after changing an entity (review it before committing)
+docker compose run --rm backend bin/console doctrine:migrations:diff
+```
+
+There are no unit tests: everything is tested against the running application. All
+commands must pass with zero errors, and their configs must not be weakened. Details in
+`AGENTS.md`.
+
+## Production
+
+```sh
+# Once: generate the two secrets into .env (gitignored; keep it, the database needs the same password)
+printf 'APP_SECRET=%s\nMYSQL_PASSWORD=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env
+
+docker compose -f docker-compose.prod.yml up --build -d
+```
+
+The app is at http://localhost: nginx serves the frontend and passes `/api` to PHP-FPM.
+The first start generates the JWT key pair (in the `jwt_keys` volume), and every start
+applies pending migrations before the backend starts. Put HTTPS in front on a real host,
+because the session cookie is `Secure`. Create a user like in the quick start, with
+`-f docker-compose.prod.yml` and `php bin/console`.
+
+## Building features with agents
+
+An orchestrator runs a pipeline of Claude agents for every feature:
+
+```
+research → plan → matrix → architecture → [your approval] → BE → BE review → FE → FE review
+        → security review → quality gate → verify → docs
+```
+
+```sh
+cd orchestrator && npm install     # needs Node.js 22.18+ and ANTHROPIC_API_KEY
+
+npm run feature -- expense-report --task "Monthly expense report exportable as CSV"
+npm run feature -- expense-report --resume --approve    # after reviewing architecture.md
+npm run feature -- expense-report --status
+```
+
+Each run stops with an exit code:
+
+- `0`: done.
+- `1`: halted. Read `docs/features/<feature>/progress.md`, fix the cause, then `--resume`
+  (add `--reset-limits` if a limit stopped it).
+- `2`: waiting for you. Approve with `--resume --approve`, or answer `questions.md` and
+  `--resume`.
+
+| Option | Meaning |
+|---|---|
+| `--auto` | Do not stop for the architecture approval |
+| `--commit` | Commit each approved stage on `feature/<feature>` |
+| `--max-cost <usd>` | Stop when the total cost reaches this amount |
+| `--model <id>` / `AISPENSE_MODEL` | Model for all agents |
+| `--repo-context "<text>"` | Extra context for every agent |
+| `AISPENSE_HANDOFF_AT` (30) | Context used (%) that triggers a handoff to a fresh session |
+
+Everything is in `docs/features/<feature>/`: artifacts, `state.json`, `progress.md` and
+handoffs. Gates that fail send the work back to the implementer (up to 5 times), and
+agents are confined to their own folders by hooks. The pipeline rules are in `AGENTS.md`,
+the agents in `.claude/agents/`, and the orchestrator in `orchestrator/src/`
+(`npm run typecheck && npm test`).

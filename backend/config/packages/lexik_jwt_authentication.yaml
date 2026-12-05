@@ -1,0 +1,21 @@
+# The JWT travels only in an HttpOnly cookie: JavaScript never sees it (XSS cannot steal it),
+# Secure sends it over HTTPS only, SameSite=Strict keeps it off cross-site requests (CSRF).
+# The __Host- prefix makes the browser enforce Secure, Path=/ and no Domain.
+lexik_jwt_authentication:
+    secret_key: '%env(resolve:JWT_SECRET_KEY)%'
+    public_key: '%env(resolve:JWT_PUBLIC_KEY)%'
+    token_ttl: 3600
+    user_id_claim: email
+    token_extractors:
+        authorization_header:
+            enabled: false
+        cookie:
+            enabled: true
+            name: '%app.jwt_cookie%'
+    set_cookies:
+        '%app.jwt_cookie%':
+            samesite: strict
+            path: /
+            secure: true
+            httpOnly: true
+    remove_token_from_body_when_cookies_used: true

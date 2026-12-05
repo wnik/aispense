@@ -1,0 +1,10 @@
+{
+    "threshold": 1,
+    "minLines": 5,
+    "minTokens": 50,
+    "format": ["typescript", "tsx", "css"],
+    "ignore": ["**/node_modules/**", "**/dist/**", "**/e2e-report/**"],
+    "reporters": ["console"],
+    "exitCode": 1,
+    "gitignore": true
+}

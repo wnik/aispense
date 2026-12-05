@@ -1,0 +1,19 @@
+parameters:
+    # Name of the HttpOnly cookie that carries the JWT (see lexik_jwt_authentication.yaml).
+    app.jwt_cookie: '__Host-jwt'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\:
+        resource: '../src/'
+        exclude: '../src/Kernel.php'
+
+when@test:
+    services:
+        # Records log entries so integration tests can assert on them.
+        logger:
+            class: App\Tests\Integration\Support\RecordingLogger
+            public: true

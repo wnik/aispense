@@ -1,0 +1,472 @@
+#!/usr/bin/env node
+// aispense orchestrator: drives research → … → docs as a deterministic state machine.
+//
+//   npm run feature -- <feature> --task "<description>" [--repo-context "<text>"] [--auto] [--commit] [--max-cost 50]
+//   npm run feature -- <feature> --resume [--approve] [--reset-limits]
+//   npm run feature -- <feature> --status
+//
+// Exit codes: 0 done, 1 halted or error, 2 waiting for a human (approval or answers).
+
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { loadAgent } from './agents.ts';
+import {
+  contractFor,
+  evidenceErrors,
+  matrixErrors,
+  outcomeOf,
+  readmeDiagramErrors,
+  validateArtifact,
+  type ArtifactMeta,
+} from './artifacts.ts';
+import { renderReadmeDiagram } from './diagram.ts';
+import { commitStage, ensureFeatureBranch } from './git.ts';
+import { APPROVAL_CHECKPOINT, LIMITS, ORDER, route, scopePath, stage, type StageId } from './pipeline.ts';
+import { runSession, type RunnerConfig } from './runner.ts';
+import { featureDir, loadState, newState, saveState, type StageRun, type State } from './state.ts';
+
+const REPO_ROOT = resolve(import.meta.dirname, '..', '..');
+const SLUG = /^[a-z0-9][a-z0-9-]{1,62}$/;
+
+const DEFAULT_BASH = [
+  'docker compose *',
+  'composer *',
+  'php *',
+  'vendor/bin/*',
+  'bin/console *',
+  'npm *',
+  'npx playwright*',
+  'git status*',
+  'git diff*',
+  'git log*',
+  'git show*',
+  'ls*',
+  'mkdir *',
+];
+
+function envNumber(name: string, fallback: number): number {
+  const v = process.env[name];
+  if (v === undefined || v === '') return fallback;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`${name} must be a positive number`);
+  return n;
+}
+
+function runnerConfig(model?: string): RunnerConfig {
+  const windowTokens = process.env.AISPENSE_CONTEXT_WINDOW;
+  return {
+    handoffAtPercent: envNumber('AISPENSE_HANDOFF_AT', 30),
+    contextWindowTokens: windowTokens ? envNumber('AISPENSE_CONTEXT_WINDOW', 0) : undefined,
+    handoffGraceTurns: envNumber('AISPENSE_HANDOFF_GRACE_TURNS', 8),
+    maxTurns: envNumber('AISPENSE_MAX_TURNS', 300),
+    model: model ?? process.env.AISPENSE_MODEL,
+    allowedBash: process.env.AISPENSE_ALLOWED_BASH
+      ? process.env.AISPENSE_ALLOWED_BASH.split(',').map((s) => s.trim()).filter(Boolean)
+      : DEFAULT_BASH,
+  };
+}
+
+function makeLogger(feature: string) {
+  const dir = featureDir(REPO_ROOT, feature);
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, 'orchestrator.log.jsonl');
+  return (event: string, data: Record<string, unknown> = {}) => {
+    const entry = { ts: new Date().toISOString(), event, ...data };
+    appendFileSync(file, JSON.stringify(entry) + '\n');
+    const detail = Object.entries(data)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`)
+      .join(' ');
+    console.log(`[${entry.ts.slice(11, 19)}] ${event}${detail ? ' ' + detail : ''}`);
+  };
+}
+
+function appendInput(state: State, id: StageId, text: string): void {
+  const prev = state.pendingInput[id];
+  state.pendingInput[id] = prev ? `${prev}\n\n${text}` : text;
+}
+
+function questionsPath(feature: string): string {
+  return join(featureDir(REPO_ROOT, feature), 'questions.md');
+}
+
+function writeQuestions(state: State, id: StageId, reason: string): void {
+  const st = stage(id);
+  const body = [
+    `# Questions — ${state.feature}`,
+    '',
+    `- Stage: ${id} (${st.agent})`,
+    `- Asked: ${new Date().toISOString()}`,
+    `- Context: docs/features/${state.feature}/${st.artifact}`,
+    '',
+    '## Question',
+    '',
+    reason,
+    '',
+    '## Answers',
+    '',
+    `<!-- Write your answers below, then run: npm run feature -- ${state.feature} --resume -->`,
+    '',
+  ].join('\n');
+  writeFileSync(questionsPath(state.feature), body);
+}
+
+function readAnswers(feature: string): string | null {
+  const p = questionsPath(feature);
+  if (!existsSync(p)) return null;
+  const text = readFileSync(p, 'utf8');
+  const idx = text.indexOf('## Answers');
+  if (idx < 0) return null;
+  const answers = text.slice(idx + '## Answers'.length).replace(/<!--[\s\S]*?-->/g, '').trim();
+  if (!answers) return null;
+  const question = text.slice(0, idx).trim();
+  renameSync(p, join(featureDir(REPO_ROOT, feature), `questions-answered-${Date.now()}.md`));
+  return `${question}\n\n## Answers from the human\n\n${answers}`;
+}
+
+function halt(state: State, reason: string, log: ReturnType<typeof makeLogger>): number {
+  state.status = 'halted';
+  state.haltReason = reason;
+  saveState(REPO_ROOT, state);
+  log('halted', { reason });
+  return 1;
+}
+
+interface StageOutcome {
+  meta?: ArtifactMeta;
+  error?: string;
+}
+
+async function runStage(state: State, id: StageId, cfg: RunnerConfig, maxCost: number | undefined, log: ReturnType<typeof makeLogger>): Promise<StageOutcome> {
+  const st = stage(id);
+  const agent = loadAgent(REPO_ROOT, st.agent);
+  const dir = featureDir(REPO_ROOT, state.feature);
+  const artifactPath = join(dir, st.artifact);
+
+  // Reuse an unfinished run of the same stage (process restarted mid-stage), so freshness checks still hold.
+  const last = state.history.at(-1);
+  let run: StageRun;
+  if (last && last.stage === id && !last.finishedAt) {
+    run = last;
+  } else {
+    run = { stage: id, agent: st.agent, iteration: state.iteration, startedAt: new Date().toISOString(), sessions: [] };
+    state.history.push(run);
+  }
+  const startMs = Date.parse(run.startedAt);
+  const input = state.pendingInput[id];
+  saveState(REPO_ROOT, state);
+
+  const validate = (): string[] => {
+    if (!existsSync(artifactPath)) return [`${st.artifact} has not been written yet.`];
+    if (statSync(artifactPath).mtimeMs < startMs) return [`${st.artifact} was not updated in this run of the ${id} stage.`];
+    const text = readFileSync(artifactPath, 'utf8');
+    const result = validateArtifact(text, st, state.feature);
+    const status = result.meta?.status;
+    if (id === 'architecture' && status === 'DONE') {
+      const readme = join(REPO_ROOT, 'README.md');
+      const diagramErrors = readmeDiagramErrors(existsSync(readme) ? readFileSync(readme, 'utf8') : '');
+      if (diagramErrors.length > 0) return [...result.errors, ...diagramErrors];
+      return [...result.errors, ...renderReadmeDiagram(REPO_ROOT)];
+    }
+    if (id === 'matrix' && status === 'DONE') return [...result.errors, ...matrixErrors(text)];
+    if (id === 'verify' && status === 'PASS') {
+      const docs = dirname(artifactPath);
+      const matrix = join(docs, 'correctness-matrix.md');
+      const matrixText = existsSync(matrix) ? readFileSync(matrix, 'utf8') : '';
+      const read = (p: string) => (existsSync(join(docs, p)) ? readFileSync(join(docs, p), 'utf8') : undefined);
+      return [...result.errors, ...evidenceErrors(text, matrixText, read)];
+    }
+    return result.errors;
+  };
+
+  const rel = (p: string) => relative(REPO_ROOT, p);
+  const scopes = st.writeScope.map((s) => scopePath(s, state.feature));
+  const systemAppend = [
+    agent.prompt,
+    '',
+    '# Orchestrator runtime (generated)',
+    '',
+    `- Feature: ${state.feature}`,
+    `- Artifact folder: docs/features/${state.feature}/`,
+    `- Your artifact: docs/features/${state.feature}/${st.artifact}`,
+    `- You may write only inside: ${scopes.join(', ')} (enforced).`,
+    '- Git: never commit, push or switch branches. The orchestrator commits after your stage is approved.',
+    '- Secrets: .env files, *.pem and config/jwt/ are off-limits (enforced).',
+    '- Context handoff: the orchestrator measures your context usage. When you are told "CONTEXT HANDOFF REQUIRED", follow that instruction at once.',
+    `- Pipeline progress (fix iterations, earlier outcomes): docs/features/${state.feature}/progress.md`,
+    '',
+    '## Artifact contract',
+    '',
+    contractFor(st, state.feature),
+  ].join('\n');
+
+  let validationRetries = 0;
+  let note: string | undefined;
+  for (;;) {
+    if (maxCost !== undefined && state.totalCostUsd >= maxCost) {
+      return { error: `Cost limit reached ($${state.totalCostUsd.toFixed(2)} of $${maxCost}).` };
+    }
+    const n = (state.handoffCount[id] ?? 0) + 1;
+    const handoffPath = join(dir, 'handoffs', `HANDOFF-${state.feature}-${st.agent}-${String(n).padStart(2, '0')}.md`);
+    mkdirSync(join(dir, 'handoffs'), { recursive: true });
+    const resumeFrom = state.pendingHandoff[id];
+
+    const prompt = [
+      `Run the "${id}" stage for feature "${state.feature}".`,
+      '',
+      '## Task description',
+      '',
+      state.task,
+      state.repoContext ? `\n## Repository context\n\n${state.repoContext}` : '',
+      st.kind !== 'doc' ? `\nFix iteration: ${state.iteration} (0 = first implementation).` : '',
+      input ? `\n## Input from the orchestrator\n\n${input}` : '',
+      resumeFrom
+        ? [
+            '',
+            '## Resume after context handoff',
+            '',
+            `This stage was handed off by a previous session. Before doing anything else, read ${resumeFrom}.`,
+            'Check it against the current artifacts and code; where they disagree, trust the artifacts and the code, and say so in your first message.',
+            'Continue from its "Next tasks" and "Exact place where work was interrupted". Do not redo completed tasks.',
+          ].join('\n')
+        : '',
+      note ? `\n## Previous attempt\n\n${note}` : '',
+      '',
+      `Finish by writing docs/features/${state.feature}/${st.artifact} according to the artifact contract.`,
+    ]
+      .filter((l) => l !== '')
+      .join('\n');
+
+    log('session-begin', { stage: id, agent: st.agent, handoffIn: resumeFrom, iteration: state.iteration });
+    const result = await runSession(
+      {
+        repoRoot: REPO_ROOT,
+        feature: state.feature,
+        agent,
+        writeScope: st.writeScope,
+        systemAppend,
+        prompt,
+        handoffPath: rel(handoffPath),
+        validate,
+        maxBudgetUsd: maxCost !== undefined ? Math.max(maxCost - state.totalCostUsd, 0.01) : undefined,
+        log: (event, data) => log(event, { stage: id, ...data }),
+      },
+      cfg,
+    );
+    run.sessions.push({ sessionId: result.sessionId, endedBy: result.endedBy, contextPercent: result.contextPercent, costUsd: result.costUsd });
+    state.totalCostUsd += result.costUsd;
+
+    if (result.endedBy === 'handoff') {
+      state.handoffCount[id] = n;
+      state.pendingHandoff[id] = rel(handoffPath);
+      saveState(REPO_ROOT, state);
+      if (run.sessions.filter((s) => s.endedBy === 'handoff').length > LIMITS.maxHandoffsPerStage) {
+        return { error: `Stage ${id} handed off more than ${LIMITS.maxHandoffsPerStage} times; it is probably too large for one stage.` };
+      }
+      continue;
+    }
+    delete state.pendingHandoff[id];
+    saveState(REPO_ROOT, state);
+
+    if (result.error?.startsWith('error_max_budget_usd')) return { error: 'Cost limit reached during the session.' };
+
+    const errors = validate();
+    if (errors.length === 0) {
+      const meta = validateArtifact(readFileSync(artifactPath, 'utf8'), st, state.feature).meta!;
+      delete state.pendingInput[id];
+      run.finishedAt = new Date().toISOString();
+      run.outcome = meta.status;
+      saveState(REPO_ROOT, state);
+      return { meta };
+    }
+    if (++validationRetries > LIMITS.maxValidationRetries) {
+      run.finishedAt = new Date().toISOString();
+      run.outcome = 'INVALID';
+      saveState(REPO_ROOT, state);
+      return { error: `${st.artifact} is still invalid after ${LIMITS.maxValidationRetries} retries: ${errors.join(' ')}${result.error ? ` (last session: ${result.error})` : ''}` };
+    }
+    note = [
+      `The previous session ended without a valid ${st.artifact}${result.error ? ` (${result.error})` : ''}. Problems:`,
+      ...errors.map((e) => `- ${e}`),
+      'Inspect what was already done (artifact, code, git diff) and finish the stage.',
+    ].join('\n');
+    log('validation-retry', { stage: id, errors });
+  }
+}
+
+async function main(): Promise<number> {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      task: { type: 'string' },
+      'repo-context': { type: 'string' },
+      auto: { type: 'boolean', default: false },
+      commit: { type: 'boolean', default: false },
+      resume: { type: 'boolean', default: false },
+      approve: { type: 'boolean', default: false },
+      'reset-limits': { type: 'boolean', default: false },
+      status: { type: 'boolean', default: false },
+      'max-cost': { type: 'string' },
+      model: { type: 'string' },
+    },
+  });
+  const feature = positionals[0];
+  if (!feature || !SLUG.test(feature)) {
+    console.error('Usage: npm run feature -- <feature-slug> --task "<description>" | --resume | --status');
+    console.error('The slug must be lowercase letters, digits and dashes (e.g. expense-report).');
+    return 1;
+  }
+
+  if (values.status) {
+    const p = join(featureDir(REPO_ROOT, feature), 'progress.md');
+    console.log(existsSync(p) ? readFileSync(p, 'utf8') : `No run for ${feature}.`);
+    return 0;
+  }
+
+  const maxCost = values['max-cost'] !== undefined ? Number(values['max-cost']) : undefined;
+  if (maxCost !== undefined && !(maxCost > 0)) {
+    console.error('--max-cost must be a positive number of USD.');
+    return 1;
+  }
+
+  let state = loadState(REPO_ROOT, feature);
+  if (!state) {
+    if (values.resume || !values.task) {
+      console.error(`No run for "${feature}" yet. Start one with --task "<description>".`);
+      return 1;
+    }
+    state = newState(feature, values.task, values['repo-context'] ?? '');
+  } else if (!values.resume) {
+    console.error(`A run for "${feature}" already exists (status: ${state.status}). Use --resume or --status.`);
+    return 1;
+  }
+
+  const log = makeLogger(feature);
+  const cfg = runnerConfig(values.model);
+
+  switch (state.status) {
+    case 'done':
+      console.log(`Feature "${feature}" is already done.`);
+      return 0;
+    case 'awaiting-approval':
+      if (!values.approve) {
+        console.log(`Waiting for architecture approval: review docs/features/${feature}/architecture.md, then run with --resume --approve.`);
+        return 2;
+      }
+      state.architectureApproved = true;
+      log('architecture-approved');
+      break;
+    case 'awaiting-answer': {
+      const answers = readAnswers(feature);
+      if (!answers) {
+        console.log(`Waiting for answers in docs/features/${feature}/questions.md (section "## Answers").`);
+        return 2;
+      }
+      appendInput(state, state.queue[0], answers);
+      log('answers-received', { stage: state.queue[0] });
+      break;
+    }
+    case 'halted':
+      if (values['reset-limits']) {
+        state.iteration = 0;
+        state.escalations = 0;
+      }
+      break;
+  }
+  if (values.auto) state.architectureApproved = true;
+  state.status = 'running';
+  state.haltReason = undefined;
+  saveState(REPO_ROOT, state);
+
+  if (values.commit) log('branch', { branch: ensureFeatureBranch(REPO_ROOT, feature) });
+
+  while (state.queue.length > 0) {
+    const id = state.queue[0];
+
+    if (ORDER.indexOf(id) > ORDER.indexOf(APPROVAL_CHECKPOINT) && !state.architectureApproved) {
+      state.status = 'awaiting-approval';
+      saveState(REPO_ROOT, state);
+      log('awaiting-approval', { artifact: `docs/features/${feature}/architecture.md` });
+      console.log(`\nReview docs/features/${feature}/architecture.md, then run: npm run feature -- ${feature} --resume --approve`);
+      return 2;
+    }
+
+    const { meta, error } = await runStage(state, id, cfg, maxCost, log);
+    if (error || !meta) return halt(state, error ?? 'unknown error', log);
+
+    const outcome = outcomeOf(meta);
+    log('stage-finished', { stage: id, status: meta.status, findings: meta.findings, responsible: meta.responsible });
+    if (values.commit && meta.status !== 'BLOCKED' && commitStage(REPO_ROOT, feature, id, state.iteration)) {
+      log('committed', { stage: id });
+    }
+    if (id === APPROVAL_CHECKPOINT && meta.status === 'DONE') state.architectureApproved = values.auto;
+
+    const decision = route(id, outcome, state.queue.slice(1));
+    switch (decision.kind) {
+      case 'continue':
+        state.queue = decision.queue;
+        break;
+      case 'fix': {
+        state.queue = decision.queue;
+        state.iteration++;
+        if (state.iteration > LIMITS.maxIterations) {
+          return halt(state, `Fix loop exceeded ${LIMITS.maxIterations} iterations (last failing gate: ${id}). Inspect the reviews, then --resume --reset-limits.`, log);
+        }
+        for (const impl of decision.implementers) {
+          appendInput(
+            state,
+            impl,
+            [
+              `Gate "${id}" FAILED (fix iteration ${state.iteration}).`,
+              `Read docs/features/${feature}/${stage(id).artifact} and fix every critical and high finding that concerns the ${impl === 'be' ? 'backend' : 'frontend'}.`,
+              `Update docs/features/${feature}/${stage(impl).artifact}: describe the fixes under "## Changed files" and "## Tests".`,
+            ].join('\n'),
+          );
+        }
+        log('fix-loop', { gate: id, iteration: state.iteration, implementers: decision.implementers });
+        break;
+      }
+      case 'escalate': {
+        state.escalations++;
+        if (state.escalations > LIMITS.maxEscalations) {
+          state.queue = [id, ...state.queue.slice(1)];
+          writeQuestions(state, id, `Automatic escalations are exhausted. Last blocker from ${stage(id).agent}: ${outcome.status === 'BLOCKED' ? outcome.reason : ''}`);
+          state.status = 'awaiting-answer';
+          saveState(REPO_ROOT, state);
+          console.log(`\nAnswer docs/features/${feature}/questions.md, then run: npm run feature -- ${feature} --resume`);
+          return 2;
+        }
+        state.queue = decision.queue;
+        appendInput(
+          state,
+          decision.target,
+          `Escalation from ${stage(id).agent} (stage ${id}): ${outcome.status === 'BLOCKED' ? outcome.reason : ''}\nRevise docs/features/${feature}/${stage(decision.target).artifact} to resolve it. All later stages will re-run.`,
+        );
+        log('escalated', { from: id, to: decision.target });
+        break;
+      }
+      case 'human':
+        writeQuestions(state, id, decision.reason);
+        state.status = 'awaiting-answer';
+        saveState(REPO_ROOT, state);
+        log('awaiting-answer', { stage: id });
+        console.log(`\nAnswer docs/features/${feature}/questions.md, then run: npm run feature -- ${feature} --resume`);
+        return 2;
+    }
+    saveState(REPO_ROOT, state);
+  }
+
+  state.status = 'done';
+  saveState(REPO_ROOT, state);
+  log('done', { totalCostUsd: Number(state.totalCostUsd.toFixed(2)) });
+  return 0;
+}
+
+main().then(
+  (code) => process.exit(code),
+  (err) => {
+    console.error(err);
+    process.exit(1);
+  },
+);

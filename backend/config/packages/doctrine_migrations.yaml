@@ -1,0 +1,12 @@
+# Schema changes are versioned migrations in migrations/ (namespace DoctrineMigrations).
+# Generate one from the entity mapping:   bin/console doctrine:migrations:diff
+# Apply them:                              bin/console doctrine:migrations:migrate
+# Never edit a migration that has been applied anywhere; add a new one instead.
+doctrine_migrations:
+    migrations_paths:
+        'DoctrineMigrations': '%kernel.project_dir%/migrations'
+    enable_profiler: false
+    # MySQL commits DDL implicitly, so a multi-statement migration cannot be atomic anyway;
+    # keep each migration small and reversible.
+    transactional: false
+    all_or_nothing: false

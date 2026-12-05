@@ -1,0 +1,84 @@
+# Production setup: MySQL (not exposed) + Symfony backend (php-fpm) +
+# React build served by nginx, which proxies /api to the backend.
+#
+#   docker compose -f docker-compose.prod.yml up --build -d
+#
+# Frontend: http://localhost:80
+#
+# Needs APP_SECRET and MYSQL_PASSWORD, from the environment or a .env file next to this
+# file (gitignored); compose refuses to start without them. The JWT key pair is generated
+# into the jwt_keys volume on first start, and MySQL gets a random root password.
+
+services:
+    mysql:
+        image: mysql:8.4
+        restart: always
+        environment:
+            MYSQL_DATABASE: aispense
+            MYSQL_USER: aispense
+            MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in the environment}
+            # The application never uses root: MySQL generates a random root password once.
+            MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+        volumes:
+            - mysql_data:/var/lib/mysql
+        healthcheck:
+            test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "aispense", "-p$${MYSQL_PASSWORD}"]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+
+    # Runs once before the backend starts: generates the JWT key pair on the first start
+    # (readable by php-fpm's www-data only), then applies pending database migrations.
+    migrate:
+        build:
+            context: ./backend
+            target: prod
+        restart: "no"
+        environment: &backend-env
+            APP_ENV: prod
+            APP_DEBUG: "0"
+            APP_SECRET: ${APP_SECRET:?set APP_SECRET in the environment}
+            DATABASE_URL: mysql://aispense:${MYSQL_PASSWORD}@mysql:3306/aispense?serverVersion=8.4.0&charset=utf8mb4
+            JWT_SECRET_KEY: /app/config/jwt/private.pem
+            JWT_PUBLIC_KEY: /app/config/jwt/public.pem
+        command:
+            - sh
+            - -c
+            - >-
+                php bin/console lexik:jwt:generate-keypair --skip-if-exists
+                && chown root:www-data config/jwt/*.pem
+                && chmod 640 config/jwt/*.pem
+                && php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+        volumes:
+            - jwt_keys:/app/config/jwt
+        depends_on:
+            mysql:
+                condition: service_healthy
+
+    backend:
+        build:
+            context: ./backend
+            target: prod
+        restart: always
+        environment: *backend-env
+        volumes:
+            - jwt_keys:/app/config/jwt:ro
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+        expose:
+            - "9000"
+
+    frontend:
+        build:
+            context: ./frontend
+            target: prod
+        restart: always
+        ports:
+            - "80:80"
+        depends_on:
+            - backend
+
+volumes:
+    mysql_data:
+    jwt_keys:

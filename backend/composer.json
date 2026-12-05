@@ -1,0 +1,94 @@
+{
+    "name": "aispense/backend",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.5",
+        "ext-pdo": "*",
+        "ext-json": "*",
+        "symfony/framework-bundle": "^7.3",
+        "symfony/security-bundle": "^7.3",
+        "symfony/console": "^7.4",
+        "doctrine/doctrine-bundle": "^2.13",
+        "doctrine/orm": "^3.3",
+        "doctrine/doctrine-migrations-bundle": "^3.4",
+        "lexik/jwt-authentication-bundle": "^3.2",
+        "symfony/yaml": "^7.4"
+    },
+    "require-dev": {
+        "symfony/maker-bundle": "^1.60",
+        "phpunit/phpunit": "^12.5",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpstan/phpstan-symfony": "^2.0",
+        "phpstan/phpstan-doctrine": "^2.0",
+        "phpstan/phpstan-phpunit": "^2.0",
+        "phpmd/phpmd": "^3.0",
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "deptrac/deptrac": "^4.7",
+        "systemsdk/phpcpd": "^8.3",
+        "symfony/browser-kit": "^7.4",
+        "dama/doctrine-test-bundle": "^8.3"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "App\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "psr4": "@composer dump-autoload --optimize --strict-psr --strict-ambiguous --dry-run",
+        "cs": [
+            "php-cs-fixer check --diff --show-progress=none"
+        ],
+        "cs:fix": [
+            "php-cs-fixer fix --show-progress=none"
+        ],
+        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
+        "phpmd": "phpmd analyze --no-progress --ruleset=phpmd.xml src",
+        "deptrac": [
+            "deptrac analyse --no-progress --config-file=deptrac.yaml",
+            "deptrac analyse --no-progress --config-file=deptrac.contexts.yaml"
+        ],
+        "cpd": "phpcpd --min-lines=5 --min-tokens=50 src",
+        "lint": [
+            "@psr4",
+            "@cs"
+        ],
+        "analyse": [
+            "@phpstan",
+            "@phpmd",
+            "@deptrac",
+            "@cpd"
+        ],
+        "qa": [
+            "@lint",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "config": {
+        "allow-plugins": {
+            "symfony/flex": true,
+            "phpstan/extension-installer": true
+        }
+    },
+    "scripts-descriptions": {
+        "psr4": "Check PSR-4 autoloading: every class in the file and namespace its name maps to",
+        "cs": "Check coding style: PSR-12 / PER-CS + Symfony (PHP-CS-Fixer, read-only)",
+        "cs:fix": "Fix coding style (PHP-CS-Fixer)",
+        "phpstan": "Static analysis (PHPStan, level max + strict rules)",
+        "phpmd": "Mess detection: complexity, size, naming, unused code (PHPMD)",
+        "deptrac": "Hexagonal layer rules and bounded-context isolation (Deptrac)",
+        "cpd": "Copy/paste detection, DRY (phpcpd)",
+        "lint": "All linters",
+        "analyse": "All static analysis",
+        "qa": "Everything: lint, static analysis and tests"
+    }
+}
