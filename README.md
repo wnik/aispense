@@ -130,12 +130,18 @@ research → plan → matrix → architecture → [your approval] → BE → BE 
 ```
 
 ```sh
-cd orchestrator && npm install     # needs Node.js 22.18+ and ANTHROPIC_API_KEY
+cd orchestrator && npm install     # needs Node.js 22.18+
 
 npm run feature -- expense-report --task "Monthly expense report exportable as CSV"
 npm run feature -- expense-report --resume --approve    # after reviewing architecture.md
 npm run feature -- expense-report --status
 ```
+
+The agents run through the Claude Agent SDK, which uses Claude Code's own sign-in: if you
+are signed in to Claude Code (CLI or IDE extension), the runs use your Claude subscription
+and its usage limits, with no API key. To use the Anthropic API instead, set
+`ANTHROPIC_API_KEY`. On a subscription the cost the orchestrator reports (and `--max-cost`)
+is an API-price estimate, not a charge; if a usage limit stops a run, `--resume` it later.
 
 Each run stops with an exit code:
 
