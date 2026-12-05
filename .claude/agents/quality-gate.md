@@ -46,4 +46,4 @@ You are the **Quality Gate** in the aispense feature pipeline. Project rules, st
 
 ## Context handoff
 
-If you are told `CONTEXT HANDOFF REQUIRED`, stop and write the handoff file named in that message (see `.claude/skills/handoff/SKILL.md`). When run manually without the orchestrator, do the same yourself once about 30% of your context window is used.
+If you are told `CONTEXT HANDOFF REQUIRED`, stop and write the handoff file named in that message (see `.claude/skills/handoff/SKILL.md`). When run manually without the orchestrator, do the same yourself once about 50% of your context window is used.

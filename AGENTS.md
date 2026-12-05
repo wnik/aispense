@@ -222,7 +222,7 @@ tests and no test doubles of our own code.
 
 ## Context handoff
 
-A session hands off when it reaches **30% of its context window**. Measure the threshold
+A session hands off when it reaches **50% of its context window**. Measure the threshold
 as context used; change it with `AISPENSE_HANDOFF_AT`.
 
 - **Automatic under the orchestrator.** It measures usage after every model response, sends
