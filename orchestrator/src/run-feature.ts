@@ -174,7 +174,12 @@ async function runStage(state: State, id: StageId, cfg: RunnerConfig, maxCost: n
       const docs = dirname(artifactPath);
       const matrix = join(docs, 'correctness-matrix.md');
       const matrixText = existsSync(matrix) ? readFileSync(matrix, 'utf8') : '';
-      const read = (p: string) => (existsSync(join(docs, p)) ? readFileSync(join(docs, p), 'utf8') : undefined);
+      // A linked folder (e.g. evidence/e2e) exists but has no text; only files are read.
+      const read = (p: string) => {
+        const file = join(docs, p);
+        if (!existsSync(file)) return undefined;
+        return statSync(file).isDirectory() ? '' : readFileSync(file, 'utf8');
+      };
       return [...result.errors, ...evidenceErrors(text, matrixText, read)];
     }
     return result.errors;
