@@ -25,6 +25,8 @@ export default defineConfig({
         host: true,
         port: 5173,
         ...devHttps,
+        // Playwright writes its report here; watching it reloads the page on every e2e run.
+        watch: { ignored: ['**/e2e-report/**'] },
         proxy: {
             '/api': {
                 target: 'http://backend:8000',
