@@ -148,6 +148,10 @@ All agents follow:
   `Domain/`, `Application/`, `Infrastructure/` and an optional `Contract/` (its public API);
   contexts use each other only through a `Contract/` or integration events, plus the
   `Shared/` kernel, which holds no business rules
+- backend API: REST under `/api`: resources named by plural nouns, HTTP methods for the
+  action, standard status codes, JSON bodies; every endpoint is described in an OpenAPI 3.1
+  spec generated from the code, and an integration test proves the spec matches the API;
+  Swagger UI and the spec are served in the dev environment only
 - frontend structure: one folder per business module in `src/features/<module>/`:
   `index.ts` (public API), `types.ts`, `api.ts`, `components/` and `redux/` with
   `actions.ts`, `reducer.ts`, `sagas.ts` and `selectors.ts` (end-to-end tests in `e2e/`);
