@@ -58,7 +58,7 @@ flowchart TB
     subgraph FE["Frontend: React SPA"]
         app["src/app: router, route guards, app layout, navigation, dashboard and not-found pages"]
         users["src/features/users: sign-in page, session check, user menu, sign-out"]
-        sharedfe["src/shared: design system (tokens, light/dark themes, React Aria components), API client"]
+        sharedfe["src/shared: design system (SCSS tokens as CSS custom properties, light/dark themes, CSS Modules, React Aria components), API client"]
     end
 
     proxy["nginx (prod) / Vite proxy (dev): one origin, TLS, /api"]
