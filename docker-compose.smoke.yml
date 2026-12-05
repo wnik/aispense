@@ -47,8 +47,8 @@ services:
     smoke:
         image: curlimages/curl:8.17.0
         user: root
-        # Shares the frontend's network namespace: http://localhost is nginx, where the
-        # Secure session cookie works without HTTPS.
+        # Shares the frontend's network namespace: https://localhost is nginx, with the
+        # self-signed certificate it generates on start.
         network_mode: service:frontend
         environment:
             <<: *smoke-user

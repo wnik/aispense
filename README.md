@@ -11,8 +11,17 @@ You need only Docker.
 docker compose up --build
 ```
 
-Open http://localhost:5173. The first start installs dependencies, generates a dev JWT key
-pair (`backend/config/jwt/`, gitignored) and applies the database migrations.
+Open https://localhost:5173. The first start installs dependencies, generates a dev JWT key
+pair (`backend/config/jwt/`, gitignored), a self-signed TLS certificate for localhost
+(`frontend/.certs/`, gitignored) and applies the database migrations.
+
+The browser warns about the self-signed certificate. To trust it once on macOS:
+
+```sh
+sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain frontend/.certs/tls.crt
+```
+
+Delete `frontend/.certs/` to get a new certificate on the next start.
 
 There is no sign-up yet. Create a user:
 
@@ -22,7 +31,7 @@ printf '%s\n' 'your-password' | docker compose run --rm -T backend bin/console a
 
 | Service | URL |
 |---|---|
-| Frontend (Vite, `/api` proxied to the backend) | http://localhost:5173 |
+| Frontend (Vite, `/api` proxied to the backend) | https://localhost:5173 |
 | Backend (Symfony) | http://localhost:8000 |
 | MySQL (`aispense` / `aispense`) | localhost:3306 |
 
@@ -103,11 +112,13 @@ printf 'APP_SECRET=%s\nMYSQL_PASSWORD=%s\n' "$(openssl rand -hex 32)" "$(openssl
 docker compose -f docker-compose.prod.yml up --build -d
 ```
 
-The app is at http://localhost: nginx serves the frontend and passes `/api` to PHP-FPM.
-The first start generates the JWT key pair (in the `jwt_keys` volume), and every start
-applies pending migrations before the backend starts. Put HTTPS in front on a real host,
-because the session cookie is `Secure`. Create a user like in the quick start, with
-`-f docker-compose.prod.yml` and `php bin/console`.
+The app is at https://localhost (http://localhost redirects there): nginx serves the
+frontend over HTTPS and passes `/api` to PHP-FPM. The first start generates the JWT key pair
+(in the `jwt_keys` volume) and a self-signed certificate for localhost (in the `tls_certs`
+volume), and every start applies pending migrations before the backend starts. On a real
+host, put the CA-issued certificate in the `tls_certs` volume (mounted at
+`/etc/nginx/certs`) as `tls.crt` (full chain) and `tls.key`; nothing is generated then.
+Create a user like in the quick start, with `-f docker-compose.prod.yml` and `php bin/console`.
 
 ## Building features with agents
 

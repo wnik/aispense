@@ -3,7 +3,7 @@
 #
 #   docker compose up --build
 #
-# Frontend: http://localhost:5173   Backend: http://localhost:8000
+# Frontend: https://localhost:5173 (self-signed certificate)   Backend: http://localhost:8000
 
 services:
     mysql:
@@ -69,6 +69,11 @@ services:
         build:
             context: ./frontend
             target: dev
+        # HTTPS with a self-signed certificate for localhost, generated into frontend/.certs/
+        # (gitignored) on the first start. Trust frontend/.certs/tls.crt to skip the warning.
+        environment:
+            DEV_TLS_DIR: .certs
+        command: ["sh", "-c", "sh docker/generate-self-signed-cert.sh .certs && exec npm run dev -- --host"]
         volumes:
             - ./frontend:/app
             - frontend_node_modules:/app/node_modules

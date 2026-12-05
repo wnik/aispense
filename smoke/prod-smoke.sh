@@ -3,7 +3,7 @@
 # the way a client sees it. Run by docker-compose.smoke.yml; exits non-zero on the first failure.
 # Every check is printed, and copied to $SMOKE_REPORT when it is set (evidence for a feature).
 
-BASE=http://localhost
+BASE=https://localhost
 JAR=/tmp/cookies
 HEADERS=/tmp/headers
 BODY=/tmp/body
@@ -18,9 +18,9 @@ fail() { say "FAIL  $1"; say "      status=$STATUS body=$(head -c 300 "$BODY")";
 # request METHOD PATH [JSON]: sets STATUS, writes $HEADERS and $BODY, keeps cookies in $JAR.
 request() {
     if [ -n "$3" ]; then
-        STATUS=$(curl -s -o "$BODY" -D "$HEADERS" -b "$JAR" -c "$JAR" -X "$1" -H 'Content-Type: application/json' -d "$3" -w '%{http_code}' "$BASE$2")
+        STATUS=$(curl -sk -o "$BODY" -D "$HEADERS" -b "$JAR" -c "$JAR" -X "$1" -H 'Content-Type: application/json' -d "$3" -w '%{http_code}' "$BASE$2")
     else
-        STATUS=$(curl -s -o "$BODY" -D "$HEADERS" -b "$JAR" -c "$JAR" -X "$1" -w '%{http_code}' "$BASE$2")
+        STATUS=$(curl -sk -o "$BODY" -D "$HEADERS" -b "$JAR" -c "$JAR" -X "$1" -w '%{http_code}' "$BASE$2")
     fi
 }
 header() { grep -i "^$1:" "$HEADERS"; }
@@ -34,7 +34,11 @@ for _ in $(seq 1 60); do
 done
 
 [ "$STATUS" = 200 ] && body_has 'id="root"' || fail "GET / serves the app"
-pass "GET / serves the app (200)"
+pass "GET / serves the app over HTTPS (200)"
+
+REDIRECT=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' 'http://localhost/expenses?page=2')
+[ "$REDIRECT" = "301 https://localhost/expenses?page=2" ] || { STATUS=$REDIRECT; fail "HTTP redirects to HTTPS"; }
+pass "HTTP redirects to the same URL over HTTPS (301)"
 
 request GET /api/me
 [ "$STATUS" = 401 ] && body_has '"code":401' || fail "GET /api/me without a session is 401 JSON"

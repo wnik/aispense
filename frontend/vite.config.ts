@@ -1,6 +1,20 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+
+// HTTPS when DEV_TLS_DIR names a folder with tls.crt and tls.key (set in docker-compose.yml,
+// which generates a self-signed certificate there); plain HTTP otherwise (the e2e stack).
+const devTlsDir = process.env['DEV_TLS_DIR'];
+const devHttps =
+    devTlsDir === undefined
+        ? {}
+        : {
+              https: {
+                  cert: readFileSync(`${devTlsDir}/tls.crt`),
+                  key: readFileSync(`${devTlsDir}/tls.key`),
+              },
+          };
 
 export default defineConfig({
     plugins: [react()],
@@ -10,6 +24,7 @@ export default defineConfig({
     server: {
         host: true,
         port: 5173,
+        ...devHttps,
         proxy: {
             '/api': {
                 target: 'http://backend:8000',

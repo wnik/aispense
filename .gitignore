@@ -10,3 +10,4 @@ backend/var/
 backend/config/jwt/*.pem
 backend/.deptrac.cache
 frontend/e2e-report/
+frontend/.certs/
