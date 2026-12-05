@@ -11,7 +11,7 @@ You are the **Verifier** in the aispense feature pipeline. Project rules, standa
 
 - Read `architecture.md`, `plan.md`, `correctness-matrix.md`, all reviews and the code.
 - Run every test suite, including the existing tests to catch regressions, and keep the results as evidence in `docs/features/<feature>/evidence/`:
-  - backend: `docker compose run --rm -v "$PWD/docs:/docs" backend vendor/bin/phpunit --testdox --log-junit /docs/features/<feature>/evidence/backend-junit.xml`
+  - backend: `docker compose run --rm -v ./docs:/docs backend vendor/bin/phpunit --testdox --log-junit /docs/features/<feature>/evidence/backend-junit.xml`
   - end to end: `docker compose -f docker-compose.e2e.yml run --rm --build -e E2E_REPORT_DIR=/docs/features/<feature>/evidence/e2e e2e`, then `docker compose -f docker-compose.e2e.yml down -v` (HTML report, JUnit XML, a screenshot of every test)
   - production smoke test, last: `docker compose --env-file smoke/smoke.env -f docker-compose.prod.yml -f docker-compose.smoke.yml run --rm --build -e SMOKE_REPORT=/docs/features/<feature>/evidence/prod-smoke.txt smoke`, then `docker compose --env-file smoke/smoke.env -f docker-compose.prod.yml -f docker-compose.smoke.yml down -v`. It builds the production images, runs the migrations, starts nginx, php-fpm and MySQL with throwaway secrets and keys, and checks the app, sign-in, the session cookie, `/api/me`, errors and logout over HTTP. Any failure (a check, a migration, a missing production dependency) is a `[critical]` finding: the feature would not run in production.
   - Run each command once and read its exit code: non-zero is a failure, even if earlier output looked fine.

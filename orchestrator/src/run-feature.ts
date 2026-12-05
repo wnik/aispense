@@ -193,6 +193,7 @@ async function runStage(state: State, id: StageId, cfg: RunnerConfig, maxCost: n
     `- You may write only inside: ${scopes.join(', ')} (enforced).`,
     '- Git: never commit, push or switch branches. The orchestrator commits after your stage is approved.',
     '- Secrets: .env files, *.pem and config/jwt/ are off-limits (enforced).',
+    `- Bash runs without prompts only for: ${cfg.allowedBash.map((c) => `\`${c}\``).join(', ')}. Every part of a compound command must be on that list, so run one command per call: do not chain with \`;\`, \`&&\` or \`|\`, and do not append \`echo "EXIT=$?"\` (the tool already reports a non-zero exit code); write paths out instead of using shell variables such as \`$PWD\`. Use Read, Grep and Glob instead of cat, grep and find. Anything else is denied; deleting files is not possible.`,
     '- Context handoff: the orchestrator measures your context usage. When you are told "CONTEXT HANDOFF REQUIRED", follow that instruction at once.',
     `- Pipeline progress (fix iterations, earlier outcomes): docs/features/${state.feature}/progress.md`,
     '',
