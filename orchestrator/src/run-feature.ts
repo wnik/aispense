@@ -257,6 +257,10 @@ async function runStage(state: State, id: StageId, cfg: RunnerConfig, maxCost: n
     );
     run.sessions.push({ sessionId: result.sessionId, endedBy: result.endedBy, contextPercent: result.contextPercent, costUsd: result.costUsd });
     state.totalCostUsd += result.costUsd;
+    if (result.accountError) {
+      saveState(REPO_ROOT, state);
+      return { error: `The Claude account stopped the session (${result.accountError}). Run --resume once that is resolved, e.g. after the usage limit resets.` };
+    }
 
     if (result.endedBy === 'handoff') {
       state.handoffCount[id] = n;

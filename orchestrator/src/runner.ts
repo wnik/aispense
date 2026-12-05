@@ -12,6 +12,7 @@ import {
   type HookJSONOutput,
   type Options,
   type SDKAssistantMessage,
+  type SDKAssistantMessageError,
   type SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentDef } from './agents.ts';
@@ -50,6 +51,8 @@ export interface SessionResult {
   contextPercent: number;
   costUsd: number;
   error?: string;
+  /** Set when the Claude account stopped the session (usage limit, auth, billing): retrying cannot help. */
+  accountError?: string;
 }
 
 const DEFAULT_WINDOW = 200_000;
@@ -84,6 +87,26 @@ export function contextPercent(msg: SDKAssistantMessage, windowTokens?: number):
   return Math.round((used / DEFAULT_WINDOW) * 100);
 }
 
+/** Account-level errors that another session cannot fix; transient ones (overloaded, server_error) are not here. */
+const ACCOUNT_ERRORS = new Set<SDKAssistantMessageError>([
+  'rate_limit',
+  'authentication_failed',
+  'billing_error',
+  'account_on_hold',
+  'oauth_org_not_allowed',
+  'verification_required',
+]);
+
+/** "rate_limit: You've hit your 5-hour limit · resets 8:40pm" for an account-level error message, else undefined. */
+export function accountError(msg: SDKAssistantMessage): string | undefined {
+  if (!msg.error || !ACCOUNT_ERRORS.has(msg.error)) return undefined;
+  const text = msg.message.content
+    .flatMap((b) => (b.type === 'text' ? [b.text] : []))
+    .join(' ')
+    .trim();
+  return `${msg.error}: ${text || 'no details'}`;
+}
+
 export function handoffInstruction(handoffPath: string, percent: number): string {
   return [
     `CONTEXT HANDOFF REQUIRED: this session has used ~${percent}% of its context window.`,
@@ -111,6 +134,7 @@ export async function runSession(req: SessionRequest, cfg: RunnerConfig): Promis
   let stopBlocks = 0;
   let costUsd = 0;
   let resultError: string | undefined;
+  let accountBlock: string | undefined;
 
   const preToolUse: HookCallback = async (input): Promise<HookJSONOutput> => {
     if (input.hook_event_name !== 'PreToolUse') return {};
@@ -200,6 +224,7 @@ export async function runSession(req: SessionRequest, cfg: RunnerConfig): Promis
         sessionId = msg.session_id;
         req.log('session-start', { sessionId });
       } else if (msg.type === 'assistant' && msg.parent_tool_use_id === null) {
+        accountBlock ??= accountError(msg);
         percent = contextPercent(msg, cfg.contextWindowTokens);
         const newResponse = msg.message.id !== lastResponseId;
         lastResponseId = msg.message.id;
@@ -231,6 +256,6 @@ export async function runSession(req: SessionRequest, cfg: RunnerConfig): Promis
       : resultError
         ? 'error'
         : 'completed';
-  req.log('session-end', { sessionId, endedBy, percent, costUsd, error: resultError });
-  return { sessionId, endedBy, contextPercent: percent, costUsd, error: resultError };
+  req.log('session-end', { sessionId, endedBy, percent, costUsd, error: resultError, accountError: accountBlock });
+  return { sessionId, endedBy, contextPercent: percent, costUsd, error: resultError, accountError: accountBlock };
 }
