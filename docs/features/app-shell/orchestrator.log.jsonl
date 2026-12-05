@@ -45,3 +45,8 @@
 {"ts":"2026-12-05T15:57:26.659Z","event":"session-start","stage":"be","sessionId":"17e70339-42fb-4d20-b7bb-6aaa078332ec"}
 {"ts":"2026-12-05T15:58:12.077Z","event":"session-end","stage":"be","sessionId":"17e70339-42fb-4d20-b7bb-6aaa078332ec","endedBy":"completed","percent":18,"costUsd":0.3739487}
 {"ts":"2026-12-05T15:58:12.081Z","event":"stage-finished","stage":"be","status":"DONE"}
+{"ts":"2026-12-05T15:58:12.142Z","event":"committed","stage":"be"}
+{"ts":"2026-12-05T15:58:12.143Z","event":"session-begin","stage":"be-review","agent":"code-reviewer-be","iteration":0}
+{"ts":"2026-12-05T15:58:12.381Z","event":"session-start","stage":"be-review","sessionId":"c01b1e04-7a17-4a6f-af70-2cdca21014ad"}
+{"ts":"2026-12-05T15:59:02.220Z","event":"session-end","stage":"be-review","sessionId":"c01b1e04-7a17-4a6f-af70-2cdca21014ad","endedBy":"completed","percent":20,"costUsd":0.45776569999999994}
+{"ts":"2026-12-05T15:59:02.224Z","event":"stage-finished","stage":"be-review","status":"PASS","findings":{"critical":0,"high":0,"medium":0,"low":0}}
