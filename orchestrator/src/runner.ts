@@ -97,7 +97,8 @@ export function handoffInstruction(handoffPath: string, percent: number): string
 
 export async function runSession(req: SessionRequest, cfg: RunnerConfig): Promise<SessionResult> {
   const roots = scopeRoots(req.repoRoot, req.feature, req.writeScope);
-  const handoffAbs = resolve(req.handoffPath);
+  // handoffPath is relative to the repo root, like the paths agents write to (not to process.cwd()).
+  const handoffAbs = resolve(req.repoRoot, req.handoffPath);
 
   let sessionId = '';
   let percent = 0;
