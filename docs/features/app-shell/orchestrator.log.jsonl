@@ -186,3 +186,12 @@
 {"ts":"2026-12-05T19:54:05.899Z","event":"session-start","stage":"verify","sessionId":"0d77766b-f0be-48fc-802a-0b6e85d7382b"}
 {"ts":"2026-12-05T19:56:45.368Z","event":"session-end","stage":"verify","sessionId":"0d77766b-f0be-48fc-802a-0b6e85d7382b","endedBy":"completed","percent":44,"costUsd":1.1942755000000003}
 {"ts":"2026-12-05T19:56:45.388Z","event":"stage-finished","stage":"verify","status":"PASS","findings":{"critical":0,"high":0,"medium":4,"low":15}}
+{"ts":"2026-12-05T19:56:45.507Z","event":"committed","stage":"verify"}
+{"ts":"2026-12-05T19:56:45.508Z","event":"session-begin","stage":"docs","agent":"doc-writer","iteration":0}
+{"ts":"2026-12-05T19:56:45.728Z","event":"session-start","stage":"docs","sessionId":"9bad3dfd-2ba3-491f-b24a-da569c220201"}
+{"ts":"2026-12-05T19:57:09.143Z","event":"handoff-requested","stage":"docs","percent":50,"handoffPath":"docs/features/app-shell/handoffs/HANDOFF-app-shell-doc-writer-01.md"}
+{"ts":"2026-12-05T19:57:49.501Z","event":"session-end","stage":"docs","sessionId":"9bad3dfd-2ba3-491f-b24a-da569c220201","endedBy":"handoff","percent":60,"costUsd":0.6029327}
+{"ts":"2026-12-05T19:57:49.503Z","event":"session-begin","stage":"docs","agent":"doc-writer","handoffIn":"docs/features/app-shell/handoffs/HANDOFF-app-shell-doc-writer-01.md","iteration":0}
+{"ts":"2026-12-05T19:57:49.747Z","event":"session-start","stage":"docs","sessionId":"fe293a08-c6f4-4474-b443-72a6117f3e4a"}
+{"ts":"2026-12-05T19:58:48.339Z","event":"session-end","stage":"docs","sessionId":"fe293a08-c6f4-4474-b443-72a6117f3e4a","endedBy":"completed","percent":24,"costUsd":0.2741873}
+{"ts":"2026-12-05T19:58:48.343Z","event":"stage-finished","stage":"docs","status":"DONE"}
