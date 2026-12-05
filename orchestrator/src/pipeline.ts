@@ -22,13 +22,16 @@ export type EscalationTarget = 'researcher' | 'planner' | 'architect' | 'human';
 /**
  * Where an agent may create or modify files (paths relative to the repository root).
  * 'readme' is the single file README.md (the architect keeps its architecture diagram current).
+ * 'smoke' (the production smoke test) and 'e2e-stack' (docker-compose.e2e.yml, whose healthcheck
+ * calls the API) change with the API, so the backend implementer keeps them in step.
  */
-export type WriteScope = 'feature-docs' | 'backend' | 'frontend' | 'readme';
+export type WriteScope = 'feature-docs' | 'backend' | 'frontend' | 'readme' | 'smoke' | 'e2e-stack';
 
 /** Repository-relative path of a write scope: a directory, or README.md for 'readme'. */
 export function scopePath(scope: WriteScope, feature: string): string {
   if (scope === 'feature-docs') return `docs/features/${feature}/`;
   if (scope === 'readme') return 'README.md';
+  if (scope === 'e2e-stack') return 'docker-compose.e2e.yml';
   return `${scope}/`;
 }
 
@@ -81,7 +84,7 @@ export const STAGES: readonly Stage[] = [
     artifact: 'be-changes.md',
     kind: 'impl',
     sections: ['Summary', 'Changed files', 'Tests', 'Static analysis', 'Task coverage'],
-    writeScope: ['feature-docs', 'backend'],
+    writeScope: ['feature-docs', 'backend', 'smoke', 'e2e-stack'],
   },
   {
     id: 'be-review',

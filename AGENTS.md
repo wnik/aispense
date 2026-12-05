@@ -25,7 +25,8 @@ to run it, and `.claude/agents/*.md` for each agent's role, rules and output.
   - documentation stages and reviewers: `docs/features/<feature>/` only
   - `architect`: `docs/features/<feature>/` and the architecture diagram in `README.md`
     (between the `architecture-diagram` markers only)
-  - `be-implementer`: `backend/` and `docs/features/<feature>/`
+  - `be-implementer`: `backend/`, `docs/features/<feature>/`, and the API checks outside
+    `backend/`: `smoke/` (production smoke test) and `docker-compose.e2e.yml` (healthcheck)
   - `fe-implementer`: `frontend/` and `docs/features/<feature>/`
 - Read the previous artifacts before you start. Do not work from memory.
 - Never skip a stage and never do another role's work.

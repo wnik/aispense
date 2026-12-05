@@ -73,6 +73,8 @@ test('only the architect may write README.md, and implementers only their half o
   assert.deepEqual(writers('README.md'), ['architect']);
   assert.deepEqual(writers('backend/'), ['be-implementer']);
   assert.deepEqual(writers('frontend/'), ['fe-implementer']);
+  assert.deepEqual(writers('smoke/'), ['be-implementer']);
+  assert.deepEqual(writers('docker-compose.e2e.yml'), ['be-implementer']);
 });
 
 test('the README contains a valid architecture diagram', () => {

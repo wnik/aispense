@@ -37,7 +37,7 @@ const MESSAGES: Record<StageId, (f: string) => string> = {
 };
 
 export function commitStage(repoRoot: string, feature: string, stage: StageId, iteration: number): boolean {
-  const paths = [`docs/features/${feature}`, 'backend', 'frontend', 'README.md', DIAGRAM_IMAGE];
+  const paths = [`docs/features/${feature}`, 'backend', 'frontend', 'smoke', 'docker-compose.e2e.yml', 'README.md', DIAGRAM_IMAGE];
   git(repoRoot, ['add', '-A', '--', ...paths.filter((p) => existsSync(join(repoRoot, p)))]);
   const staged = git(repoRoot, ['diff', '--cached', '--name-only']);
   if (!staged) return false;

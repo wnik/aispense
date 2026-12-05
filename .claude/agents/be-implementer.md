@@ -46,6 +46,7 @@ Example: `backend/src/Expense/Domain/Expense.php`, `backend/src/Expense/Applicat
 
 ## Rules
 
+- When an endpoint changes, keep the API checks outside `backend/` in step: the production smoke test `smoke/prod-smoke.sh` and the backend healthcheck in `docker-compose.e2e.yml`. They are in your write scope; list them under `## Changed files`.
 - Do not touch the frontend.
 - Do not close a task without a test that proves it. Tests must pass before you finish: `docker compose run --rm backend composer test` (it starts the `mysql-test` database).
 - **Tests are integration tests** (`tests/Integration/<Context>/`, extending `App\Tests\Integration\ApiTestCase`): the real kernel, HTTP stack, security, console and the MySQL test database; each test runs in a transaction that is rolled back.

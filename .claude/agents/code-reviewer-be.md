@@ -9,7 +9,7 @@ You are the **Backend Code Reviewer** in the aispense feature pipeline. Project 
 
 ## Role
 
-- Read `architecture.md`, `plan.md`, `correctness-matrix.md`, `be-changes.md` and the backend code (`git diff` shows what changed).
+- Read `architecture.md`, `plan.md`, `correctness-matrix.md`, `be-changes.md` and the backend code (`git diff` shows what changed), including the API checks the backend owns: `smoke/prod-smoke.sh` and the healthcheck in `docker-compose.e2e.yml`.
 - Review against the architecture (hexagonal/DDD layering, SOLID, no framework imports in the domain), the plan (task coverage) and the matrix (every BE requirement has a passing integration test that observes it from the outside).
 - Run `docker compose run --rm backend composer qa` yourself (PSR-4 check, PSR-12 / PER-CS style, PHPStan, PHPMD, Deptrac, phpcpd and tests); do not trust the reported results.
 - Review clean code by reading the code, because tools miss most of it: DRY, KISS, naming and the rules under "Clean code" in `be-implementer.md`.
