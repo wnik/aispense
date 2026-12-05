@@ -2,7 +2,7 @@
 // aispense orchestrator: drives research → … → docs as a deterministic state machine.
 //
 //   npm run feature -- <feature> --task "<description>" [--repo-context "<text>"] [--auto] [--commit] [--max-cost 50]
-//   npm run feature -- <feature> --resume [--approve] [--reset-limits]
+//   npm run feature -- <feature> --resume [--approve | --revise "<changes>"] [--reset-limits]
 //   npm run feature -- <feature> --status
 //
 // Exit codes: 0 done, 1 halted or error, 2 waiting for a human (approval or answers).
@@ -305,6 +305,7 @@ async function main(): Promise<number> {
       commit: { type: 'boolean', default: false },
       resume: { type: 'boolean', default: false },
       approve: { type: 'boolean', default: false },
+      revise: { type: 'string' },
       'reset-limits': { type: 'boolean', default: false },
       status: { type: 'boolean', default: false },
       'max-cost': { type: 'string' },
@@ -322,6 +323,11 @@ async function main(): Promise<number> {
     const p = join(featureDir(REPO_ROOT, feature), 'progress.md');
     console.log(existsSync(p) ? readFileSync(p, 'utf8') : `No run for ${feature}.`);
     return 0;
+  }
+
+  if (values.revise !== undefined && (values.approve || values.revise.trim() === '')) {
+    console.error('--revise needs a description of the changes and cannot be combined with --approve.');
+    return 1;
   }
 
   const maxCost = values['max-cost'] !== undefined ? Number(values['max-cost']) : undefined;
@@ -350,6 +356,21 @@ async function main(): Promise<number> {
       console.log(`Feature "${feature}" is already done.`);
       return 0;
     case 'awaiting-approval':
+      if (values.revise !== undefined) {
+        // The human asks for changes instead of approving: the architect revises, then it waits again.
+        state.queue = ORDER.slice(ORDER.indexOf(APPROVAL_CHECKPOINT));
+        appendInput(
+          state,
+          APPROVAL_CHECKPOINT,
+          [
+            'The human reviewer did not approve the architecture and asked for these changes:',
+            values.revise,
+            `Revise docs/features/${feature}/architecture.md (and the README diagram if it changes) so that it meets them. Every later stage runs after your revision.`,
+          ].join('\n'),
+        );
+        log('architecture-revision-requested');
+        break;
+      }
       if (!values.approve) {
         console.log(`Waiting for architecture approval: review docs/features/${feature}/architecture.md, then run with --resume --approve.`);
         return 2;
