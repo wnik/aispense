@@ -14,3 +14,8 @@
 {"ts":"2026-12-05T21:12:51.980Z","event":"session-start","stage":"research","sessionId":"1fc314fb-a101-4008-a4b1-9229eb52d643"}
 {"ts":"2026-12-05T21:13:54.113Z","event":"session-end","stage":"research","sessionId":"1fc314fb-a101-4008-a4b1-9229eb52d643","endedBy":"completed","percent":29,"costUsd":0.3209336}
 {"ts":"2026-12-05T21:13:54.116Z","event":"stage-finished","stage":"research","status":"DONE"}
+{"ts":"2026-12-05T21:13:54.176Z","event":"committed","stage":"research"}
+{"ts":"2026-12-05T21:13:54.177Z","event":"session-begin","stage":"plan","agent":"planner","iteration":0}
+{"ts":"2026-12-05T21:13:54.432Z","event":"session-start","stage":"plan","sessionId":"45952c26-f09f-47b9-bde5-01231491263e"}
+{"ts":"2026-12-05T22:46:53.608Z","event":"session-end","stage":"plan","sessionId":"45952c26-f09f-47b9-bde5-01231491263e","endedBy":"completed","percent":28,"costUsd":0.6957502}
+{"ts":"2026-12-05T22:46:53.612Z","event":"stage-finished","stage":"plan","status":"DONE"}
