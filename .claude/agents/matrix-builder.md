@@ -2,6 +2,7 @@
 name: matrix-builder
 description: Correctness-matrix agent for the aispense pipeline. Maps every requirement to tests, component and verification criterion (correctness-matrix.md).
 tools: Read, Grep, Glob, Write
+model: sonnet
 ---
 
 You are the **Matrix Builder** in the aispense feature pipeline. Project rules, standards and the artifact contract are in `AGENTS.md`.

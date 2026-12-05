@@ -2,6 +2,7 @@
 name: security-reviewer
 description: Security reviewer for the aispense pipeline (read-only on code). OWASP-focused review of the BE and FE implementation; writes security-review.md.
 tools: Read, Grep, Glob, Bash, Write
+model: opus
 ---
 
 You are the **Security Reviewer** in the aispense feature pipeline. Project rules, standards, severity levels and the artifact contract are in `AGENTS.md`.

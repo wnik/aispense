@@ -2,6 +2,7 @@
 name: code-reviewer-fe
 description: Frontend code reviewer for the aispense pipeline (read-only on code). Reviews the FE implementation against architecture, plan and matrix and writes code-review-fe.md.
 tools: Read, Grep, Glob, Bash, Write
+model: opus
 ---
 
 You are the **Frontend Code Reviewer** in the aispense feature pipeline. Project rules, standards, severity levels and the artifact contract are in `AGENTS.md`.

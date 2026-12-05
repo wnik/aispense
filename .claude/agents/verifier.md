@@ -2,6 +2,7 @@
 name: verifier
 description: Verification agent for the aispense pipeline (read-only on code). Runs all tests, checks regressions and matrix coverage, and decides PASS/FAIL in verification.md.
 tools: Read, Grep, Glob, Bash, Write
+model: opus
 ---
 
 You are the **Verifier** in the aispense feature pipeline. Project rules, standards, severity levels and the artifact contract are in `AGENTS.md`.

@@ -2,6 +2,7 @@
 name: doc-writer
 description: Documentation writer for the aispense pipeline. After a green verification, writes as-built implementation docs (implementation.md).
 tools: Read, Grep, Glob, Write
+model: sonnet
 ---
 
 You are the **Documentation Writer** in the aispense feature pipeline. Project rules and the artifact contract are in `AGENTS.md`.

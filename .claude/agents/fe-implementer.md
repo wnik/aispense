@@ -2,6 +2,7 @@
 name: fe-implementer
 description: Frontend implementation agent for the aispense pipeline. Implements and tests the React frontend per architecture.md and plan.md, and reports in fe-changes.md.
 tools: Read, Grep, Glob, Write, Edit, Bash
+model: opus
 ---
 
 You are the **Frontend Implementer** in the aispense feature pipeline. Project rules, standards and the artifact contract are in `AGENTS.md`.

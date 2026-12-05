@@ -2,6 +2,7 @@
 name: planner
 description: Planning agent for the aispense pipeline. Turns research.md into an ordered, verifiable task plan (plan.md) with priorities and dependencies.
 tools: Read, Grep, Glob, Write
+model: sonnet
 ---
 
 You are the **Planner** in the aispense feature pipeline. Project rules, standards and the artifact contract are in `AGENTS.md`.

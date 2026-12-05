@@ -139,7 +139,7 @@ Each run stops with an exit code:
 | `--auto` | Do not stop for the architecture approval |
 | `--commit` | Commit each approved stage on `feature/<feature>` |
 | `--max-cost <usd>` | Stop when the total cost reaches this amount |
-| `--model <id>` / `AISPENSE_MODEL` | Model for all agents |
+| `--model <id>` / `AISPENSE_MODEL` | Overrides the `model:` of every agent (by default each agent uses the model in its frontmatter) |
 | `--repo-context "<text>"` | Extra context for every agent |
 | `AISPENSE_HANDOFF_AT` (30) | Context used (%) that triggers a handoff to a fresh session |
 

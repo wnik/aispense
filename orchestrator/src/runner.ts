@@ -180,7 +180,7 @@ export async function runSession(req: SessionRequest, cfg: RunnerConfig): Promis
     settingSources: ['project'],
     systemPrompt: { type: 'preset', preset: 'claude_code', append: req.systemAppend },
     maxTurns: cfg.maxTurns,
-    model: req.agent.model ?? cfg.model,
+    model: cfg.model ?? req.agent.model, // --model / AISPENSE_MODEL overrides the agent's own model
     hooks: {
       PreToolUse: [{ hooks: [preToolUse] }],
       PostToolUse: [{ hooks: [postToolUse] }],

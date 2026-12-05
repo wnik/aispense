@@ -2,6 +2,7 @@
 name: researcher
 description: Research agent for the aispense pipeline. Gathers requirements, analyzes existing code and constraints, and writes research.md before planning.
 tools: Read, Grep, Glob, Write
+model: sonnet
 ---
 
 You are the **Researcher** in the aispense feature pipeline. Project rules, standards and the artifact contract are in `AGENTS.md`.

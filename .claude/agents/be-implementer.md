@@ -2,6 +2,7 @@
 name: be-implementer
 description: Backend implementation agent for the aispense pipeline. Implements and tests the Symfony backend per architecture.md and plan.md, and reports in be-changes.md.
 tools: Read, Grep, Glob, Write, Edit, Bash
+model: opus
 ---
 
 You are the **Backend Implementer** in the aispense feature pipeline. Project rules, standards and the artifact contract are in `AGENTS.md`.
