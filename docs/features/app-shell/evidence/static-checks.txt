@@ -1,0 +1,401 @@
+# Static checks — app-shell (verify stage)
+Run at: 2026-12-05T19:53:22Z, working directory /app (frontend)
+
+## FR-1 Design literals only in the token definition (src/shared/ui/styles/_tokens.scss)
+### Colour literals (hex, rgb, hsl, oklch) in .scss/.ts/.tsx outside _tokens.scss
+$ grep_in -name '*.scss' -o -name '*.ts' -o -name '*.tsx' #[0-9a-fA-F]{3,8}([^0-9a-zA-Z_-]|$)|rgba?\(|hsla?\(|oklch\(
+(no matches)
+
+### Named colours in colour properties of .scss outside _tokens.scss
+$ grep_in -name '*.scss' -i (color|background|border|fill|stroke|outline)[a-z-]*[[:space:]]*:[^;]*(white|black|red|blue|green|gray|grey|yellow|orange|purple|pink)([^a-z-]|$)
+(no matches)
+
+### px / rem / em literals in .scss/.ts/.tsx outside _tokens.scss and _breakpoints.scss
+$ sh -c find src -type f \( -name '*.scss' -o -name '*.ts' -o -name '*.tsx' \) ! -name _tokens.scss ! -name _breakpoints.scss | xargs grep -nE '[0-9]+(\.[0-9]+)?(px|rem|em)([^a-zA-Z]|$)'
+(no matches)
+
+### font-family / box-shadow / border-radius values that are not token references (outside _tokens.scss)
+$ sh -c find src -type f -name '*.scss' ! -name _tokens.scss | xargs grep -nE '^[[:space:]]*(font-family|box-shadow|border-radius)[[:space:]]*:' | grep -vE ':[[:space:]]*(var\(|ds\.|token\(|\$|0;|none;|inherit;)'
+src/shared/ui/styles/_functions.scss:8:    font-family: tokens.$font-families,
+src/shared/ui/styles/_mixins.scss:13:    border-radius: f.token(radius, lg);
+src/shared/ui/styles/_mixins.scss:14:    box-shadow: f.token(shadow, $shadow);
+src/shared/ui/styles/_base.scss:14:        font-family: f.token(font-family, sans);
+
+### Token and theme partials
+$ ls -1 src/shared/ui/styles
+_base.scss
+_breakpoints.scss
+_functions.scss
+_index.scss
+_mixins.scss
+_theme.scss
+_tokens.scss
+cssClass.ts
+global.scss
+
+## FR-3 Shared components: dependency direction and importers
+### src/shared imports from features or app
+$ sh -c grep -rnE "from '@/(features|app)|from '(\.\./)+(features|app)" src/shared
+(no matches)
+
+### Importers of @/shared/ui/alert (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/alert/' src | grep -v '^src/shared/ui/alert/'
+src/features/users/components/LoginForm.tsx
+src/features/users/components/UserMenu.tsx
+src/features/users/components/SessionGate.tsx
+
+### Importers of @/shared/ui/app-shell (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/app-shell/' src | grep -v '^src/shared/ui/app-shell/'
+src/app/layout/AppLayout.tsx
+
+### Importers of @/shared/ui/brand (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/brand/' src | grep -v '^src/shared/ui/brand/'
+src/shared/ui/app-shell/AppShell.tsx
+src/shared/ui/app-shell/MenuDrawer.tsx
+src/shared/ui/public-shell/PublicShell.tsx
+
+### Importers of @/shared/ui/button (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/button/' src | grep -v '^src/shared/ui/button/'
+src/features/users/components/LoginForm.tsx
+src/features/users/components/UserMenu.tsx
+src/features/users/components/SessionGate.tsx
+src/shared/ui/popover-dialog/PopoverDialog.tsx
+src/shared/ui/app-shell/MenuDrawer.tsx
+
+### Importers of @/shared/ui/card (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/card/' src | grep -v '^src/shared/ui/card/'
+src/features/users/components/SignInPage.tsx
+src/features/users/components/SessionGate.tsx
+
+### Importers of @/shared/ui/empty-state (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/empty-state/' src | grep -v '^src/shared/ui/empty-state/'
+src/app/pages/DashboardPage.tsx
+
+### Importers of @/shared/ui/loading-status (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/loading-status/' src | grep -v '^src/shared/ui/loading-status/'
+src/features/users/components/LoginForm.tsx
+src/features/users/components/UserMenu.tsx
+src/features/users/components/SessionGate.tsx
+
+### Importers of @/shared/ui/nav-list (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/nav-list/' src | grep -v '^src/shared/ui/nav-list/'
+src/app/layout/AppLayout.tsx
+src/app/navigation/appPages.ts
+
+### Importers of @/shared/ui/page (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/page/' src | grep -v '^src/shared/ui/page/'
+src/app/pages/NotFoundPage.tsx
+src/app/pages/DashboardPage.tsx
+src/features/users/components/SignInPage.tsx
+src/features/users/components/SessionGate.tsx
+src/shared/ui/brand/Brand.tsx
+
+### Importers of @/shared/ui/popover-dialog (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/popover-dialog/' src | grep -v '^src/shared/ui/popover-dialog/'
+src/features/users/components/UserMenu.tsx
+
+### Importers of @/shared/ui/public-shell (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/public-shell/' src | grep -v '^src/shared/ui/public-shell/'
+src/app/routing/RequireSignedOut.tsx
+src/app/routing/AppRoutes.tsx
+src/features/users/components/SessionGate.tsx
+
+### Importers of @/shared/ui/skip-link (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/skip-link/' src | grep -v '^src/shared/ui/skip-link/'
+src/shared/ui/app-shell/AppShell.tsx
+src/shared/ui/public-shell/PublicShell.tsx
+
+### Importers of @/shared/ui/text-field (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/text-field/' src | grep -v '^src/shared/ui/text-field/'
+src/features/users/components/LoginForm.tsx
+
+### Importers of @/shared/ui/text-link (outside its own folder)
+$ sh -c grep -rln '@/shared/ui/text-link/' src | grep -v '^src/shared/ui/text-link/'
+src/app/pages/NotFoundPage.tsx
+
+### Views importing shared controls (sign-in, layout, dashboard)
+$ grep -nE ^import .*@/shared/ src/features/users/components/LoginForm.tsx src/features/users/components/SignInPage.tsx src/features/users/components/UserMenu.tsx src/app/layout/AppLayout.tsx src/app/pages/DashboardPage.tsx
+src/features/users/components/LoginForm.tsx:5:import Alert from '@/shared/ui/alert/Alert';
+src/features/users/components/LoginForm.tsx:6:import Button from '@/shared/ui/button/Button';
+src/features/users/components/LoginForm.tsx:7:import LoadingStatus from '@/shared/ui/loading-status/LoadingStatus';
+src/features/users/components/LoginForm.tsx:8:import { cssClass } from '@/shared/ui/styles/cssClass';
+src/features/users/components/LoginForm.tsx:9:import TextField from '@/shared/ui/text-field/TextField';
+src/features/users/components/SignInPage.tsx:2:import Card from '@/shared/ui/card/Card';
+src/features/users/components/SignInPage.tsx:3:import Page from '@/shared/ui/page/Page';
+src/features/users/components/UserMenu.tsx:6:import Alert from '@/shared/ui/alert/Alert';
+src/features/users/components/UserMenu.tsx:7:import Button from '@/shared/ui/button/Button';
+src/features/users/components/UserMenu.tsx:8:import LoadingStatus from '@/shared/ui/loading-status/LoadingStatus';
+src/features/users/components/UserMenu.tsx:9:import PopoverDialog from '@/shared/ui/popover-dialog/PopoverDialog';
+src/features/users/components/UserMenu.tsx:10:import { cssClass } from '@/shared/ui/styles/cssClass';
+src/app/layout/AppLayout.tsx:5:import AppShell from '@/shared/ui/app-shell/AppShell';
+src/app/layout/AppLayout.tsx:6:import NavList from '@/shared/ui/nav-list/NavList';
+src/app/pages/DashboardPage.tsx:3:import EmptyState from '@/shared/ui/empty-state/EmptyState';
+src/app/pages/DashboardPage.tsx:4:import Page from '@/shared/ui/page/Page';
+
+## FR-6 Sign-in error mapping, NFR-8 sign-out outcome
+### sagas.ts (full)
+$ cat -n src/features/users/redux/sagas.ts
+     1	import type { SagaIterator } from 'redux-saga';
+     2	import { call, put, takeLatest, takeLeading } from 'typed-redux-saga';
+     3	import { fetchMe, login, logout } from '@/features/users/api';
+     4	import { toApiFailure } from '@/shared/api/apiFailure';
+     5	import {
+     6	    currentUserLoaded,
+     7	    loginFailed,
+     8	    loginRequested,
+     9	    loginSucceeded,
+    10	    logoutFailed,
+    11	    logoutRequested,
+    12	    sessionCheckFailed,
+    13	    sessionCheckRequested,
+    14	    sessionEnded,
+    15	} from './actions';
+    16	
+    17	// The user-facing failure messages (D-4, D-5, D-6). The server's status text is never shown.
+    18	const WRONG_CREDENTIALS = 'Invalid credentials.';
+    19	const UNREACHABLE = 'Cannot reach the server. Check your connection and try again.';
+    20	const SERVER_ERROR = 'Something went wrong on our side. Please try again.';
+    21	const SESSION_CHECK_FAILED = "We couldn't check your session. Check your connection and try again.";
+    22	const LOGOUT_FAILED = 'Sign-out failed. You are still signed in. Try again.';
+    23	
+    24	/** The sign-in error message: 401 → the server's message, no response → network, else generic. */
+    25	function loginErrorMessage(error: unknown): string {
+    26	    const failure = toApiFailure(error);
+    27	    switch (failure.kind) {
+    28	        case 'unauthorized':
+    29	            return failure.serverMessage ?? WRONG_CREDENTIALS;
+    30	        case 'unreachable':
+    31	            return UNREACHABLE;
+    32	        case 'server':
+    33	            return SERVER_ERROR;
+    34	    }
+    35	}
+    36	
+    37	function* checkSessionSaga(): SagaIterator {
+    38	    try {
+    39	        yield* put(currentUserLoaded(yield* call(fetchMe)));
+    40	    } catch (error) {
+    41	        // A 401 means signed out; anything else is not an answer, so the user may retry.
+    42	        yield* put(
+    43	            toApiFailure(error).kind === 'unauthorized'
+    44	                ? sessionEnded()
+    45	                : sessionCheckFailed(SESSION_CHECK_FAILED),
+    46	        );
+    47	    }
+    48	}
+    49	
+    50	function* loadCurrentUser(): SagaIterator {
+    51	    try {
+    52	        yield* put(currentUserLoaded(yield* call(fetchMe)));
+    53	    } catch {
+    54	        // The sign-in already succeeded: the email typed is shown until /me answers.
+    55	    }
+    56	}
+    57	
+    58	function* loginSaga({ payload: credentials }: ReturnType<typeof loginRequested>): SagaIterator {
+    59	    try {
+    60	        yield* call(login, credentials);
+    61	        yield* put(loginSucceeded({ email: credentials.email }));
+    62	    } catch (error) {
+    63	        yield* put(loginFailed(loginErrorMessage(error)));
+    64	        return;
+    65	    }
+    66	    yield* call(loadCurrentUser);
+    67	}
+    68	
+    69	function* logoutSaga(): SagaIterator {
+    70	    try {
+    71	        yield* call(logout);
+    72	    } catch (error) {
+    73	        // Only a success or a 401 (the session is already gone) ends the session (D-5).
+    74	        if (toApiFailure(error).kind !== 'unauthorized') {
+    75	            yield* put(logoutFailed(LOGOUT_FAILED));
+    76	            return;
+    77	        }
+    78	    }
+    79	    yield* put(sessionEnded());
+    80	}
+    81	
+    82	/** Root saga of the module, started by the app's root saga. */
+    83	export function* usersSaga(): SagaIterator {
+    84	    // takeLatest: a retried session check supersedes a stale one.
+    85	    yield* takeLatest(sessionCheckRequested.type, checkSessionSaga);
+    86	    // takeLeading: a second submit while signing in is ignored, so one request is sent.
+    87	    yield* takeLeading(loginRequested.type, loginSaga);
+    88	    // takeLeading: repeated "Sign out" while pending sends one request.
+    89	    yield* takeLeading(logoutRequested.type, logoutSaga);
+    90	}
+
+### apiFailure.ts (full)
+$ cat -n src/shared/api/apiFailure.ts
+     1	import { isAxiosError } from 'axios';
+     2	
+     3	/**
+     4	 * Why an API call failed: `unauthorized` (401), `unreachable` (no response: offline, blocked,
+     5	 * timed out) or `server` (any other status, or an unexpected error).
+     6	 */
+     7	export type ApiFailureKind = 'unauthorized' | 'unreachable' | 'server';
+     8	
+     9	export interface ApiFailure {
+    10	    kind: ApiFailureKind;
+    11	    /** The `message` of the JSON error body, when the server sent one. */
+    12	    serverMessage: string | null;
+    13	}
+    14	
+    15	function messageOf(data: unknown): string | null {
+    16	    if (typeof data !== 'object' || data === null || !('message' in data)) {
+    17	        return null;
+    18	    }
+    19	    return typeof data.message === 'string' ? data.message : null;
+    20	}
+    21	
+    22	/** The single owner of HTTP failure classification: every saga maps its errors through it. */
+    23	export function toApiFailure(error: unknown): ApiFailure {
+    24	    if (!isAxiosError(error)) {
+    25	        return { kind: 'server', serverMessage: null };
+    26	    }
+    27	    if (error.response === undefined) {
+    28	        return { kind: 'unreachable', serverMessage: null };
+    29	    }
+    30	    const serverMessage = messageOf(error.response.data);
+    31	    return error.response.status === 401
+    32	        ? { kind: 'unauthorized', serverMessage }
+    33	        : { kind: 'server', serverMessage };
+    34	}
+
+### statusText shown anywhere
+$ grep -rn statusText src
+(no matches)
+
+## FR-18 Destinations declared in one place
+### appPages.ts (full)
+$ cat -n src/app/navigation/appPages.ts
+     1	import { LayoutDashboard } from 'lucide-react';
+     2	import type { ComponentType } from 'react';
+     3	import DashboardPage from '@/app/pages/DashboardPage';
+     4	import { HOME_PATH } from '@/app/routing/paths';
+     5	import type { NavItem } from '@/shared/ui/nav-list/navItem';
+     6	
+     7	/** A signed-in destination: its route, its navigation entry and the page it renders. */
+     8	export interface AppPage extends NavItem {
+     9	    readonly Page: ComponentType;
+    10	}
+    11	
+    12	/**
+    13	 * The only list of signed-in destinations: it drives both the routes and the navigation.
+    14	 * Adding a page = one page component + one entry here.
+    15	 */
+    16	export const APP_PAGES: readonly AppPage[] = [
+    17	    { to: HOME_PATH, label: 'Dashboard', icon: LayoutDashboard, Page: DashboardPage },
+    18	];
+
+### APP_PAGES users
+$ grep -rn APP_PAGES src
+src/app/layout/AppLayout.tsx:3:import { APP_PAGES } from '@/app/navigation/appPages';
+src/app/layout/AppLayout.tsx:9:    return <NavList items={APP_PAGES} onNavigate={close} />;
+src/app/navigation/appPages.ts:16:export const APP_PAGES: readonly AppPage[] = [
+src/app/routing/AppRoutes.tsx:4:import { APP_PAGES } from '@/app/navigation/appPages';
+src/app/routing/AppRoutes.tsx:23:                            {APP_PAGES.map(({ to, Page }) => (
+
+### Destination paths or labels named in layout components
+$ grep -rnE Dashboard|Documents|Insights|'/' src/shared/ui/app-shell src/shared/ui/nav-list src/app/layout
+(no matches)
+
+## NFR-9 No unsanitised HTML, console, secrets, stored password
+### dangerouslySetInnerHTML / innerHTML / eval
+$ grep -rnE dangerouslySetInnerHTML|innerHTML|eval\( src
+(no matches)
+
+### console calls
+$ grep -rnE console\. src
+(no matches)
+
+### Storage and document.cookie access
+$ grep -rnE localStorage|sessionStorage|document\.cookie src
+(no matches)
+
+### Secret-like strings
+$ grep -rniE (api[_-]?key|secret|private[_-]?key|BEGIN [A-Z ]*KEY|passwd[[:space:]]*=|token[[:space:]]*=[[:space:]]*['"]) src
+(no matches)
+
+### password in state types, reducer, selectors (types.ts:4 is the Credentials form input, not UsersState)
+$ grep -niE password src/features/users/types.ts src/features/users/redux/reducer.ts src/features/users/redux/selectors.ts
+src/features/users/types.ts:4:    password: string;
+
+### ESLint rules react/no-danger and no-console in eslint.config.js
+$ grep -nE no-danger|no-console eslint.config.js
+77:            'no-console': 'error',
+215:            'react/no-danger': 'error',
+
+## NFR-11 / NFR-12 / NFR-13 suppressions, file types and naming
+### Suppressions in src and e2e
+$ grep -rnE eslint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck|jscpd:ignore src e2e
+(no matches)
+
+### Plain .js/.jsx/.css source files in src
+$ find src -name *.js -o -name *.jsx -o -name *.css
+(no matches)
+
+### Folders in src that are not kebab-case
+$ sh -c find src -type d | grep -E '/[^/]*[A-Z_][^/]*$'
+(no matches)
+
+### .tsx files whose name is not PascalCase (components)
+$ sh -c find src -name '*.tsx' ! -name main.tsx | grep -vE '/[A-Z][A-Za-z0-9]*\.tsx$'
+(no matches)
+
+### .ts files whose name is not camelCase
+$ sh -c find src -name '*.ts' ! -name '*.d.ts' | grep -vE '/[a-z][A-Za-z0-9]*\.ts$'
+(no matches)
+
+### JSX in .ts files
+$ sh -c find src -name '*.ts' | xargs grep -lE 'return[[:space:]]*<|=>[[:space:]]*<[A-Za-z]'
+(no matches)
+
+### Side effects (HTTP client) outside sagas and api modules
+$ sh -c grep -rnE 'axios|/api/client' src | grep -vE '^src/features/users/api.ts|^src/shared/api/'
+src/main.tsx:7:import { connectSession } from '@/shared/api/client';
+
+### Old global styles (styles.css, App.tsx)
+$ find src -name styles.css -o -name App.tsx
+(no matches)
+
+## NFR-15 No unit tests or faked API
+### *.test.* or *.spec.* in src
+$ find src -name *.test.* -o -name *.spec.*
+(no matches)
+
+### route.fulfill or routeFromHAR in e2e
+$ grep -rnE route\.fulfill|routeFromHAR|\.fulfill\( e2e
+(no matches)
+
+### Skipped or focused tests in e2e
+$ grep -rnE test\.(only|skip|fixme)|\.only\(|waitForTimeout e2e
+(no matches)
+
+## NFR-11 Clean install and build
+### npm ci --dry-run (lock file consistent)
+$ sh -c npm ci --dry-run --ignore-scripts 2>&1 | tail -n 3
+
+156 packages are looking for funding
+  run `npm fund` for details
+
+### Peer dependency overrides in package.json / .npmrc
+$ sh -c grep -nE 'overrides|legacy-peer-deps|force' package.json .npmrc 2>/dev/null
+(no matches)
+
+### npm run build
+
+> aispense-frontend@0.1.0 build
+> tsc -p tsconfig.json && vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 3763 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.48 kB │ gzip:   0.29 kB
+dist/assets/index-968ROOiA.css   10.79 kB │ gzip:   2.47 kB
+dist/assets/index-uMh_xVQu.js   481.12 kB │ gzip: 159.97 kB
+✓ built in 1.66s
+build exit code: 0

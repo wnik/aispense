@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="/app/phpunit.xml.dist" tests="22" assertions="96" errors="0" failures="0" skipped="0" time="0.189420">
+    <testsuite name="architecture" tests="5" assertions="24" errors="0" failures="0" skipped="0" time="0.003433">
+      <testsuite name="App\Tests\Architecture\BoundedContextsTest" file="/app/tests/Architecture/BoundedContextsTest.php" tests="2" assertions="9" errors="0" failures="0" skipped="0" time="0.001097">
+        <testcase name="everySourceFolderIsADeclaredContext" file="/app/tests/Architecture/BoundedContextsTest.php" line="23" class="App\Tests\Architecture\BoundedContextsTest" classname="App.Tests.Architecture.BoundedContextsTest" assertions="4" time="0.000660"/>
+        <testcase name="contextsContainOnlyHexagonalLayers" file="/app/tests/Architecture/BoundedContextsTest.php" line="37" class="App\Tests\Architecture\BoundedContextsTest" classname="App.Tests.Architecture.BoundedContextsTest" assertions="5" time="0.000437"/>
+      </testsuite>
+      <testsuite name="App\Tests\Architecture\TestStrategyTest" file="/app/tests/Architecture/TestStrategyTest.php" tests="3" assertions="15" errors="0" failures="0" skipped="0" time="0.002337">
+        <testcase name="testsAreOnlyArchitectureOrIntegrationTests" file="/app/tests/Architecture/TestStrategyTest.php" line="28" class="App\Tests\Architecture\TestStrategyTest" classname="App.Tests.Architecture.TestStrategyTest" assertions="2" time="0.000237"/>
+        <testcase name="integrationTestsBootTheRealKernel" file="/app/tests/Architecture/TestStrategyTest.php" line="38" class="App\Tests\Architecture\TestStrategyTest" classname="App.Tests.Architecture.TestStrategyTest" assertions="4" time="0.000689"/>
+        <testcase name="noTestReplacesOurCodeWithADouble" file="/app/tests/Architecture/TestStrategyTest.php" line="53" class="App\Tests\Architecture\TestStrategyTest" classname="App.Tests.Architecture.TestStrategyTest" assertions="9" time="0.001411"/>
+      </testsuite>
+    </testsuite>
+    <testsuite name="integration" tests="17" assertions="72" errors="0" failures="0" skipped="0" time="0.185987">
+      <testsuite name="App\Tests\Integration\Identity\CreateUserCommandTest" file="/app/tests/Integration/Identity/CreateUserCommandTest.php" tests="5" assertions="17" errors="0" failures="0" skipped="0" time="0.061149">
+        <testcase name="aCreatedUserCanSignIn" file="/app/tests/Integration/Identity/CreateUserCommandTest.php" line="19" class="App\Tests\Integration\Identity\CreateUserCommandTest" classname="App.Tests.Integration.Identity.CreateUserCommandTest" assertions="4" time="0.035040"/>
+        <testcase name="anExistingEmailIsRejected" file="/app/tests/Integration/Identity/CreateUserCommandTest.php" line="30" class="App\Tests\Integration\Identity\CreateUserCommandTest" classname="App.Tests.Integration.Identity.CreateUserCommandTest" assertions="4" time="0.012336"/>
+        <testsuite name="App\Tests\Integration\Identity\CreateUserCommandTest::invalidInputCreatesNoUser" tests="3" assertions="9" errors="0" failures="0" skipped="0" time="0.013772">
+          <testcase name="invalidInputCreatesNoUser with data set &quot;invalid e-mail&quot;" file="/app/tests/Integration/Identity/CreateUserCommandTest.php" line="53" class="App\Tests\Integration\Identity\CreateUserCommandTest" classname="App.Tests.Integration.Identity.CreateUserCommandTest" assertions="3" time="0.010287"/>
+          <testcase name="invalidInputCreatesNoUser with data set &quot;short password&quot;" file="/app/tests/Integration/Identity/CreateUserCommandTest.php" line="53" class="App\Tests\Integration\Identity\CreateUserCommandTest" classname="App.Tests.Integration.Identity.CreateUserCommandTest" assertions="3" time="0.001922"/>
+          <testcase name="invalidInputCreatesNoUser with data set &quot;empty password&quot;" file="/app/tests/Integration/Identity/CreateUserCommandTest.php" line="53" class="App\Tests\Integration\Identity\CreateUserCommandTest" classname="App.Tests.Integration.Identity.CreateUserCommandTest" assertions="3" time="0.001563"/>
+        </testsuite>
+      </testsuite>
+      <testsuite name="App\Tests\Integration\Identity\SessionTest" file="/app/tests/Integration/Identity/SessionTest.php" tests="7" assertions="36" errors="0" failures="0" skipped="0" time="0.093828">
+        <testcase name="signingInSetsAnHttpOnlySecureStrictCookieAndReturnsNoToken" file="/app/tests/Integration/Identity/SessionTest.php" line="27" class="App\Tests\Integration\Identity\SessionTest" classname="App.Tests.Integration.Identity.SessionTest" assertions="10" time="0.012237"/>
+        <testcase name="aWrongPasswordIsRejectedWithoutACookie" file="/app/tests/Integration/Identity/SessionTest.php" line="44" class="App\Tests\Integration\Identity\SessionTest" classname="App.Tests.Integration.Identity.SessionTest" assertions="5" time="0.010820"/>
+        <testcase name="theCookieIdentifiesTheSignedInUser" file="/app/tests/Integration/Identity/SessionTest.php" line="54" class="App\Tests\Integration\Identity\SessionTest" classname="App.Tests.Integration.Identity.SessionTest" assertions="4" time="0.018612"/>
+        <testcase name="withoutACookieTheApiAnswers401" file="/app/tests/Integration/Identity/SessionTest.php" line="68" class="App\Tests\Integration\Identity\SessionTest" classname="App.Tests.Integration.Identity.SessionTest" assertions="4" time="0.011447"/>
+        <testcase name="aTokenInTheAuthorizationHeaderIsIgnored" file="/app/tests/Integration/Identity/SessionTest.php" line="77" class="App\Tests\Integration\Identity\SessionTest" classname="App.Tests.Integration.Identity.SessionTest" assertions="3" time="0.013325"/>
+        <testcase name="loggingOutExpiresTheCookieAndEndsTheSession" file="/app/tests/Integration/Identity/SessionTest.php" line="89" class="App\Tests\Integration\Identity\SessionTest" classname="App.Tests.Integration.Identity.SessionTest" assertions="8" time="0.014643"/>
+        <testcase name="logoutRequiresPost" file="/app/tests/Integration/Identity/SessionTest.php" line="108" class="App\Tests\Integration\Identity\SessionTest" classname="App.Tests.Integration.Identity.SessionTest" assertions="2" time="0.012745"/>
+      </testsuite>
+      <testsuite name="App\Tests\Integration\Shared\ApiErrorsTest" file="/app/tests/Integration/Shared/ApiErrorsTest.php" tests="3" assertions="17" errors="0" failures="0" skipped="0" time="0.016573">
+        <testcase name="anUnknownRouteIs404Json" file="/app/tests/Integration/Shared/ApiErrorsTest.php" line="21" class="App\Tests\Integration\Shared\ApiErrorsTest" classname="App.Tests.Integration.Shared.ApiErrorsTest" assertions="4" time="0.001139"/>
+        <testcase name="aWrongMethodIs405JsonWithTheAllowedMethods" file="/app/tests/Integration/Shared/ApiErrorsTest.php" line="31" class="App\Tests\Integration\Shared\ApiErrorsTest" classname="App.Tests.Integration.Shared.ApiErrorsTest" assertions="4" time="0.001225"/>
+        <testcase name="aServerErrorIs500JsonWithoutDetails" file="/app/tests/Integration/Shared/ApiErrorsTest.php" line="41" class="App\Tests\Integration\Shared\ApiErrorsTest" classname="App.Tests.Integration.Shared.ApiErrorsTest" assertions="9" time="0.014209"/>
+      </testsuite>
+      <testsuite name="App\Tests\Integration\Shared\DatabaseSchemaTest" file="/app/tests/Integration/Shared/DatabaseSchemaTest.php" tests="2" assertions="2" errors="0" failures="0" skipped="0" time="0.014436">
+        <testcase name="theMigrationsMatchTheEntityMapping" file="/app/tests/Integration/Shared/DatabaseSchemaTest.php" line="21" class="App\Tests\Integration\Shared\DatabaseSchemaTest" classname="App.Tests.Integration.Shared.DatabaseSchemaTest" assertions="1" time="0.006697"/>
+        <testcase name="everyMigrationHasBeenApplied" file="/app/tests/Integration/Shared/DatabaseSchemaTest.php" line="29" class="App\Tests\Integration\Shared\DatabaseSchemaTest" classname="App.Tests.Integration.Shared.DatabaseSchemaTest" assertions="1" time="0.007740"/>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

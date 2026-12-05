@@ -1,0 +1,41 @@
+
+> aispense-frontend@0.1.0 qa
+> npm run format:check && npm run lint && npm run analyse
+
+
+> aispense-frontend@0.1.0 format:check
+> prettier --check .
+
+Checking formatting...
+All matched files use Prettier code style!
+
+> aispense-frontend@0.1.0 lint
+> eslint --max-warnings=0 .
+
+
+> aispense-frontend@0.1.0 analyse
+> npm run typecheck && npm run cpd
+
+
+> aispense-frontend@0.1.0 typecheck
+> tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p e2e/tsconfig.json
+
+
+> aispense-frontend@0.1.0 cpd
+> jscpd src e2e
+
+Using config from .jscpd.json
+[90mNo duplicates found.[39m
+[90m┌────────────┬────────────────┬─────────────┬──────────────┬──────────────┬──────────────────┬───────────────────┐[39m
+[90m│[39m[31m Format     [39m[90m│[39m[31m Files analyzed [39m[90m│[39m[31m Total lines [39m[90m│[39m[31m Total tokens [39m[90m│[39m[31m Clones found [39m[90m│[39m[31m Duplicated lines [39m[90m│[39m[31m Duplicated tokens [39m[90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m scss       [90m│[39m 22             [90m│[39m 766         [90m│[39m 4339         [90m│[39m 0            [90m│[39m 0 (0.00%)        [90m│[39m 0 (0.00%)         [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m tsx        [90m│[39m 26             [90m│[39m 724         [90m│[39m 3923         [90m│[39m 0            [90m│[39m 0 (0.00%)        [90m│[39m 0 (0.00%)         [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m typescript [90m│[39m 19             [90m│[39m 1768        [90m│[39m 11777        [90m│[39m 0            [90m│[39m 0 (0.00%)        [90m│[39m 0 (0.00%)         [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m [1mTotal:[22m     [90m│[39m 67             [90m│[39m 3258        [90m│[39m 20039        [90m│[39m 0            [90m│[39m 0 (0.00%)        [90m│[39m 0 (0.00%)         [90m│[39m
+[90m└────────────┴────────────────┴─────────────┴──────────────┴──────────────┴──────────────────┴───────────────────┘[39m
+[90mFound 0 clones.[39m
+[90mtime: 64.697ms[39m

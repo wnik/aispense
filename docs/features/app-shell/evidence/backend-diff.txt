@@ -1,0 +1,4 @@
+$ git diff main --stat -- backend/
+(no output: the backend is unchanged against main)
+
+Run by the verifier on 2026-12-05 on branch feature/app-shell, exit code 0.

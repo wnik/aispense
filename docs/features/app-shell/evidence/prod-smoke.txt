@@ -1,0 +1,11 @@
+Production smoke test, 2026-12-05T19:54:23Z
+PASS  GET / serves the app over HTTPS (200)
+PASS  HTTP redirects to the same URL over HTTPS (301)
+PASS  GET /api/me without a session is 401 JSON
+PASS  responses do not reveal the PHP version (no X-Powered-By)
+PASS  a wrong password is 401
+PASS  signing in is 204, sets __Host-jwt (Secure, HttpOnly, SameSite=Strict, Path=/), no token in the body
+PASS  GET /api/me with the session cookie returns the user (200)
+PASS  an unknown API route is 404 JSON
+PASS  logging out is 204 and ends the session (GET /api/me is 401)
+All production smoke checks passed.
