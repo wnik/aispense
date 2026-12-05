@@ -56,7 +56,7 @@ function envNumber(name: string, fallback: number): number {
 function runnerConfig(model?: string): RunnerConfig {
   const windowTokens = process.env.AISPENSE_CONTEXT_WINDOW;
   return {
-    handoffAtPercent: envNumber('AISPENSE_HANDOFF_AT', 30),
+    handoffAtPercent: envNumber('AISPENSE_HANDOFF_AT', 50),
     contextWindowTokens: windowTokens ? envNumber('AISPENSE_CONTEXT_WINDOW', 0) : undefined,
     handoffGraceTurns: envNumber('AISPENSE_HANDOFF_GRACE_TURNS', 8),
     maxTurns: envNumber('AISPENSE_MAX_TURNS', 300),
