@@ -29,7 +29,7 @@ deptrac:
         - name: Framework
           collectors:
               - type: classLike
-                value: ^(Symfony|Doctrine|Lexik)\\.*
+                value: ^(Symfony|Doctrine|Lexik|OpenApi)\\.*
         - name: Psr
           collectors:
               - type: classLike

@@ -56,8 +56,8 @@ final readonly class ApiExceptionSubscriber implements EventSubscriberInterface
     private function error(int $status, array $headers = []): JsonResponse
     {
         $statusTexts = Response::$statusTexts;
-        $message = $statusTexts[$status] ?? 'Error';
+        $error = new ApiError($status, $statusTexts[$status] ?? 'Error');
 
-        return new JsonResponse(['code' => $status, 'message' => $message], $status, $headers);
+        return new JsonResponse($error->toArray(), $status, $headers);
     }
 }

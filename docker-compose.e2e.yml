@@ -56,7 +56,7 @@ services:
             - ./backend:/app
             - backend_vendor:/app/vendor
         healthcheck:
-            test: ["CMD", "php", "-r", "exit(@get_headers('http://localhost:8000/api/me') ? 0 : 1);"]
+            test: ["CMD", "php", "-r", "exit(@get_headers('http://localhost:8000/api/users/me') ? 0 : 1);"]
             interval: 3s
             timeout: 5s
             retries: 100

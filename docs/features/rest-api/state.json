@@ -3,10 +3,9 @@
   "task": "Make the backend a REST API described by OpenAPI, as AGENTS.md now requires (backend API rule). (1) Redesign the existing authentication endpoints as REST resources, for example POST /api/sessions to sign in (sets the __Host-jwt cookie), DELETE /api/sessions/current to sign out (clears it) and GET /api/users/me for the signed-in user; remove the old POST /api/login_check, GET /api/me and POST /api/logout. Keep every security property: the JWT only in the HttpOnly, Secure, SameSite=Strict __Host-jwt cookie, never in a body, header or URL; structured JSON errors with correct status codes; no state change on GET. (2) Switch the frontend (users module) and the production smoke test (smoke/prod-smoke.sh) to the new endpoints; the existing UI behaviour must not change. (3) An OpenAPI 3.1 spec generated from the code that describes every endpoint, request and response body, status code and the cookie authentication; an integration test that proves the spec matches the real API. (4) Swagger UI and the spec served in the dev environment only (for example at /api/docs); in production they must not exist (404).",
   "repoContext": "Roadmap, built as features in order: 1) app-shell (done): design system in SCSS, sign-in, layout, dashboard shell; 2) rest-api (this run); 3) document-upload: upload receipts, invoices and bills, with the expense details entered by the user in a form; 4) expense-insights: dashboard charts. The UI name is aispense. Do not build features 3 and 4 in this run.",
   "createdAt": "2026-12-05T20:00:31.762Z",
-  "updatedAt": "2026-12-05T20:15:55.830Z",
+  "updatedAt": "2026-12-05T20:39:47.865Z",
   "status": "running",
   "queue": [
-    "architecture",
     "be",
     "be-review",
     "fe",
@@ -18,13 +17,14 @@
   ],
   "iteration": 0,
   "escalations": 0,
-  "architectureApproved": false,
+  "architectureApproved": true,
   "pendingInput": {},
   "pendingHandoff": {},
   "handoffCount": {
-    "research": 1
+    "research": 1,
+    "be": 4
   },
-  "totalCostUsd": 4.0348166,
+  "totalCostUsd": 11.468014300000002,
   "history": [
     {
       "stage": "research",
@@ -110,6 +110,46 @@
         }
       ],
       "finishedAt": "2026-12-05T20:15:55.830Z",
+      "outcome": "DONE"
+    },
+    {
+      "stage": "be",
+      "agent": "be-implementer",
+      "iteration": 0,
+      "startedAt": "2026-12-05T20:21:09.286Z",
+      "sessions": [
+        {
+          "sessionId": "154cd3b4-8da3-4ab1-ad1c-89a3dec56b0e",
+          "endedBy": "handoff",
+          "contextPercent": 56,
+          "costUsd": 1.6496809000000001
+        },
+        {
+          "sessionId": "8439867c-2eff-4e5a-ad58-f81c94470599",
+          "endedBy": "handoff",
+          "contextPercent": 55,
+          "costUsd": 1.8822296000000003
+        },
+        {
+          "sessionId": "71d92481-4b2d-4564-a223-52808c86197e",
+          "endedBy": "handoff",
+          "contextPercent": 52,
+          "costUsd": 1.8041601
+        },
+        {
+          "sessionId": "18d30528-672b-4654-baa0-5789788887a5",
+          "endedBy": "handoff",
+          "contextPercent": 55,
+          "costUsd": 1.6681485000000003
+        },
+        {
+          "sessionId": "8a5dcdd0-0377-4016-a526-a111b7db422f",
+          "endedBy": "completed",
+          "contextPercent": 21,
+          "costUsd": 0.4289786
+        }
+      ],
+      "finishedAt": "2026-12-05T20:39:47.865Z",
       "outcome": "DONE"
     }
   ]

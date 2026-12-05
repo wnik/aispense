@@ -31,6 +31,9 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
 
+# Production unless overridden: the API docs and other dev-only parts exist only in dev.
+ENV APP_ENV=prod APP_DEBUG=0
+
 COPY composer.json composer.lock* ./
 RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress
 

@@ -1,6 +1,8 @@
 parameters:
     # Name of the HttpOnly cookie that carries the JWT (see lexik_jwt_authentication.yaml).
-    app.jwt_cookie: '__Host-jwt'
+    app.jwt_cookie: !php/const App\Identity\Infrastructure\Security\SessionCookie::NAME
+    # Who may read the API docs (security.yaml). Closed by default; public only in dev.
+    app.api_docs_access: IS_AUTHENTICATED_FULLY
 
 services:
     _defaults:
@@ -9,7 +11,22 @@ services:
 
     App\:
         resource: '../src/'
-        exclude: '../src/Kernel.php'
+        exclude:
+            - '../src/Kernel.php'
+            # Dev only, registered under when@dev.
+            - '../src/Shared/Infrastructure/ApiDocs/'
+
+when@dev:
+    parameters:
+        app.api_docs_access: PUBLIC_ACCESS
+
+    services:
+        _defaults:
+            autowire: true
+            autoconfigure: true
+
+        App\Shared\Infrastructure\ApiDocs\:
+            resource: '../src/Shared/Infrastructure/ApiDocs/'
 
 when@test:
     services:

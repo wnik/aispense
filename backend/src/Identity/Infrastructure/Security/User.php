@@ -10,7 +10,7 @@ use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 /**
- * The account used to sign in (POST /api/login_check): a security adapter, not a domain entity.
+ * The account used to sign in (POST /api/sessions): a security adapter, not a domain entity.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'users')]

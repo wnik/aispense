@@ -30,7 +30,7 @@ final class ApiErrorsTest extends ApiTestCase
     #[Test]
     public function aWrongMethodIs405JsonWithTheAllowedMethods(): void
     {
-        $this->client->request('DELETE', '/api/me');
+        $this->client->request('DELETE', '/api/users/me');
 
         self::assertResponseStatusCodeSame(405);
         self::assertResponseHeaderSame('Allow', 'GET');

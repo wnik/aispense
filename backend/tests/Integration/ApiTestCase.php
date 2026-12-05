@@ -7,6 +7,7 @@ namespace App\Tests\Integration;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\BrowserKit\Cookie as BrowserCookie;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
@@ -49,9 +50,20 @@ abstract class ApiTestCase extends WebTestCase
 
     protected function signIn(string $email, string $password = self::PASSWORD): Response
     {
-        $this->client->jsonRequest('POST', '/api/login_check', ['email' => $email, 'password' => $password]);
+        $this->client->jsonRequest('POST', '/api/sessions', ['email' => $email, 'password' => $password]);
 
         return $this->client->getResponse();
+    }
+
+    /**
+     * Makes this token the client's only session cookie, as a browser would send it.
+     */
+    protected function useSessionToken(string $token): void
+    {
+        $this->client->getCookieJar()->clear();
+        $this->client->getCookieJar()->set(
+            new BrowserCookie(self::JWT_COOKIE, $token, path: '/', secure: true, httponly: true, samesite: 'strict'),
+        );
     }
 
     protected function jwtCookie(Response $response): ?Cookie
@@ -63,6 +75,21 @@ abstract class ApiTestCase extends WebTestCase
         }
 
         return null;
+    }
+
+    /**
+     * The response (by default the client's last one) is the API error shape {"code", "message"}
+     * for this status, as JSON.
+     */
+    protected function assertErrorJson(int $status, ?Response $response = null): void
+    {
+        $response ??= $this->client->getResponse();
+        self::assertSame($status, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame('application/json', $response->headers->get('Content-Type'));
+        $body = $this->json($response);
+        self::assertSame(['code', 'message'], array_keys($body));
+        self::assertSame($status, $body['code'] ?? null);
+        self::assertIsString($body['message'] ?? null);
     }
 
     /**

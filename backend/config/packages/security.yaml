@@ -11,12 +11,14 @@ security:
             lexik_jwt: ~
 
     firewalls:
+        # Sign-in: anchored, so /api/sessions/current stays in the authenticated api firewall.
         login:
-            pattern: ^/api/login
+            pattern: ^/api/sessions$
             stateless: true
             provider: app_user_provider
             json_login:
-                check_path: /api/login_check
+                # A route name: only the POST route matches, so no other method can sign in.
+                check_path: api_sessions_create
                 username_path: email
                 password_path: password
                 success_handler: lexik_jwt_authentication.handler.authentication_success
@@ -29,7 +31,9 @@ security:
             jwt: ~
 
     access_control:
-        - { path: ^/api/login, roles: PUBLIC_ACCESS }
+        - { path: ^/api/sessions$, methods: [POST], roles: PUBLIC_ACCESS }
+        # API docs: public in dev only (app.api_docs_access); the routes exist in dev only.
+        - { path: '^/api/docs(?:/openapi\.json|/assets/swagger-ui(?:-bundle\.js|\.css))?$', methods: [GET], roles: '%app.api_docs_access%' }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
 
 when@test:

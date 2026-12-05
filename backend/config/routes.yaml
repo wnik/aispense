@@ -1,15 +1,36 @@
-api_login_check:
-    path: /api/login_check
+api_sessions_create:
+    path: /api/sessions
+    controller: App\Identity\Infrastructure\Http\CreateSessionController
+    methods: [POST]
 
-api_me:
-    path: /api/me
-    controller: App\Identity\Infrastructure\Http\MeController
+api_sessions_delete_current:
+    path: /api/sessions/current
+    controller: App\Identity\Infrastructure\Http\DeleteCurrentSessionController
+    methods: [DELETE]
+
+api_users_show_current:
+    path: /api/users/me
+    controller: App\Identity\Infrastructure\Http\ShowCurrentUserController
     methods: [GET]
 
-api_logout:
-    path: /api/logout
-    controller: App\Identity\Infrastructure\Http\LogoutController
-    methods: [POST]
+# Dev only: Swagger UI and the OpenAPI document. No other environment has these routes.
+when@dev:
+    api_docs_ui:
+        path: /api/docs
+        controller: App\Shared\Infrastructure\ApiDocs\SwaggerUiController
+        methods: [GET]
+
+    api_docs_spec:
+        path: /api/docs/openapi.json
+        controller: App\Shared\Infrastructure\ApiDocs\OpenApiDocumentController
+        methods: [GET]
+
+    api_docs_asset:
+        path: /api/docs/assets/{file}
+        controller: App\Shared\Infrastructure\ApiDocs\SwaggerUiAssetController
+        methods: [GET]
+        requirements:
+            file: 'swagger-ui-bundle\.js|swagger-ui\.css'
 
 # Test only: a route that fails, so integration tests can check the 500 response.
 when@test:
