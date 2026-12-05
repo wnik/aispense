@@ -19,3 +19,8 @@
 {"ts":"2026-12-05T20:05:00.453Z","event":"session-start","stage":"plan","sessionId":"729ebd26-484a-4241-8358-f903629c8baa"}
 {"ts":"2026-12-05T20:07:06.969Z","event":"session-end","stage":"plan","sessionId":"729ebd26-484a-4241-8358-f903629c8baa","endedBy":"completed","percent":34,"costUsd":0.4947507}
 {"ts":"2026-12-05T20:07:06.972Z","event":"stage-finished","stage":"plan","status":"DONE"}
+{"ts":"2026-12-05T20:07:07.030Z","event":"committed","stage":"plan"}
+{"ts":"2026-12-05T20:07:07.031Z","event":"session-begin","stage":"matrix","agent":"matrix-builder","iteration":0}
+{"ts":"2026-12-05T20:07:07.265Z","event":"session-start","stage":"matrix","sessionId":"357252d7-cc51-4cb6-b856-ff68e2607700"}
+{"ts":"2026-12-05T20:08:39.001Z","event":"session-end","stage":"matrix","sessionId":"357252d7-cc51-4cb6-b856-ff68e2607700","endedBy":"completed","percent":29,"costUsd":0.39149480000000003}
+{"ts":"2026-12-05T20:08:39.003Z","event":"stage-finished","stage":"matrix","status":"DONE"}
