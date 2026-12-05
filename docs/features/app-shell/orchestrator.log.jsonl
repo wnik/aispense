@@ -37,3 +37,11 @@
 {"ts":"2026-12-05T15:48:32.649Z","event":"session-start","stage":"architecture","sessionId":"7172d279-11e6-416e-afb8-b55cc4813f83"}
 {"ts":"2026-12-05T15:54:03.466Z","event":"session-end","stage":"architecture","sessionId":"7172d279-11e6-416e-afb8-b55cc4813f83","endedBy":"completed","percent":46,"costUsd":1.5420334999999998}
 {"ts":"2026-12-05T15:54:04.355Z","event":"stage-finished","stage":"architecture","status":"DONE"}
+{"ts":"2026-12-05T15:54:04.399Z","event":"committed","stage":"architecture"}
+{"ts":"2026-12-05T15:54:04.399Z","event":"awaiting-approval","artifact":"docs/features/app-shell/architecture.md"}
+{"ts":"2026-12-05T15:57:26.420Z","event":"architecture-approved"}
+{"ts":"2026-12-05T15:57:26.430Z","event":"branch","branch":"feature/app-shell"}
+{"ts":"2026-12-05T15:57:26.433Z","event":"session-begin","stage":"be","agent":"be-implementer","iteration":0}
+{"ts":"2026-12-05T15:57:26.659Z","event":"session-start","stage":"be","sessionId":"17e70339-42fb-4d20-b7bb-6aaa078332ec"}
+{"ts":"2026-12-05T15:58:12.077Z","event":"session-end","stage":"be","sessionId":"17e70339-42fb-4d20-b7bb-6aaa078332ec","endedBy":"completed","percent":18,"costUsd":0.3739487}
+{"ts":"2026-12-05T15:58:12.081Z","event":"stage-finished","stage":"be","status":"DONE"}
