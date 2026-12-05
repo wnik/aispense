@@ -3,10 +3,9 @@
   "task": "Make the backend a REST API described by OpenAPI, as AGENTS.md now requires (backend API rule). (1) Redesign the existing authentication endpoints as REST resources, for example POST /api/sessions to sign in (sets the __Host-jwt cookie), DELETE /api/sessions/current to sign out (clears it) and GET /api/users/me for the signed-in user; remove the old POST /api/login_check, GET /api/me and POST /api/logout. Keep every security property: the JWT only in the HttpOnly, Secure, SameSite=Strict __Host-jwt cookie, never in a body, header or URL; structured JSON errors with correct status codes; no state change on GET. (2) Switch the frontend (users module) and the production smoke test (smoke/prod-smoke.sh) to the new endpoints; the existing UI behaviour must not change. (3) An OpenAPI 3.1 spec generated from the code that describes every endpoint, request and response body, status code and the cookie authentication; an integration test that proves the spec matches the real API. (4) Swagger UI and the spec served in the dev environment only (for example at /api/docs); in production they must not exist (404).",
   "repoContext": "Roadmap, built as features in order: 1) app-shell (done): design system in SCSS, sign-in, layout, dashboard shell; 2) rest-api (this run); 3) document-upload: upload receipts, invoices and bills, with the expense details entered by the user in a form; 4) expense-insights: dashboard charts. The UI name is aispense. Do not build features 3 and 4 in this run.",
   "createdAt": "2026-12-05T20:00:31.762Z",
-  "updatedAt": "2026-12-05T20:08:39.003Z",
+  "updatedAt": "2026-12-05T20:15:55.830Z",
   "status": "running",
   "queue": [
-    "matrix",
     "architecture",
     "be",
     "be-review",
@@ -25,7 +24,7 @@
   "handoffCount": {
     "research": 1
   },
-  "totalCostUsd": 2.0627698,
+  "totalCostUsd": 4.0348166,
   "history": [
     {
       "stage": "research",
@@ -95,6 +94,22 @@
         }
       ],
       "finishedAt": "2026-12-05T20:08:39.003Z",
+      "outcome": "DONE"
+    },
+    {
+      "stage": "architecture",
+      "agent": "architect",
+      "iteration": 0,
+      "startedAt": "2026-12-05T20:08:39.056Z",
+      "sessions": [
+        {
+          "sessionId": "0dc76a8c-3971-47ae-ad71-2e2e24bb5556",
+          "endedBy": "completed",
+          "contextPercent": 56,
+          "costUsd": 1.9720468000000002
+        }
+      ],
+      "finishedAt": "2026-12-05T20:15:55.830Z",
       "outcome": "DONE"
     }
   ]

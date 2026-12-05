@@ -54,6 +54,7 @@ in every feature. After editing it by hand (only between the markers), run
 ```mermaid
 flowchart TB
     user(["User (browser)"])
+    developer(["Developer (browser, dev only): Swagger UI"])
 
     subgraph FE["Frontend: React SPA"]
         app["src/app: router, route guards, app layout, navigation, dashboard and not-found pages"]
@@ -63,9 +64,9 @@ flowchart TB
 
     proxy["nginx (prod) / Vite proxy (dev): one origin, TLS, /api"]
 
-    subgraph BE["Backend: Symfony API"]
-        identity["Identity: users, JWT auth"]
-        shared["Shared kernel: JSON errors"]
+    subgraph BE["Backend: Symfony REST API under /api"]
+        identity["Identity: users, sessions (/api/sessions), current user (/api/users/me), __Host-jwt cookie auth, OpenAPI descriptions of its endpoints"]
+        shared["Shared kernel: JSON errors, OpenAPI 3.1 document from code attributes, Swagger UI and spec at /api/docs (dev only)"]
     end
 
     db[("MySQL")]
@@ -75,7 +76,9 @@ flowchart TB
     app --> sharedfe
     users --> sharedfe
     sharedfe -->|"HTTPS /api + __Host-jwt cookie"| proxy
+    developer -->|"HTTPS /api/docs (dev only)"| proxy
     proxy -->|"FastCGI (prod) / HTTP (dev)"| BE
+    identity -->|"error schema, OpenAPI attributes"| shared
     identity --> db
 ```
 <!-- architecture-diagram:end -->
