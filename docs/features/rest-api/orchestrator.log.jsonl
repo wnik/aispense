@@ -1,0 +1,16 @@
+{"ts":"2026-12-05T20:00:31.788Z","event":"branch","branch":"feature/rest-api"}
+{"ts":"2026-12-05T20:00:31.791Z","event":"session-begin","stage":"research","agent":"researcher","iteration":0}
+{"ts":"2026-12-05T20:00:32.149Z","event":"session-start","stage":"research","sessionId":"05a4bcd8-d70b-40f2-9ce6-0a82f52255f9"}
+{"ts":"2026-12-05T20:01:14.866Z","event":"handoff-requested","stage":"research","percent":50,"handoffPath":"docs/features/rest-api/handoffs/HANDOFF-rest-api-researcher-01.md"}
+{"ts":"2026-12-05T20:01:57.783Z","event":"session-end","stage":"research","sessionId":"05a4bcd8-d70b-40f2-9ce6-0a82f52255f9","endedBy":"handoff","percent":55,"costUsd":0.6106812}
+{"ts":"2026-12-05T20:01:57.784Z","event":"session-begin","stage":"research","agent":"researcher","handoffIn":"docs/features/rest-api/handoffs/HANDOFF-rest-api-researcher-01.md","iteration":0}
+{"ts":"2026-12-05T20:01:58.012Z","event":"session-start","stage":"research","sessionId":"7784e168-072f-4a62-a714-9392eee86c47"}
+{"ts":"2026-12-05T20:03:02.273Z","event":"session-end","stage":"research","sessionId":"7784e168-072f-4a62-a714-9392eee86c47","endedBy":"completed","percent":27,"costUsd":0.3138174}
+{"ts":"2026-12-05T20:03:02.275Z","event":"stage-finished","stage":"research","status":"BLOCKED"}
+{"ts":"2026-12-05T20:03:02.276Z","event":"awaiting-answer","stage":"research"}
+{"ts":"2026-12-05T20:04:13.835Z","event":"answers-received","stage":"research"}
+{"ts":"2026-12-05T20:04:13.845Z","event":"branch","branch":"feature/rest-api"}
+{"ts":"2026-12-05T20:04:13.847Z","event":"session-begin","stage":"research","agent":"researcher","iteration":0}
+{"ts":"2026-12-05T20:04:14.052Z","event":"session-start","stage":"research","sessionId":"64208a96-18d6-40d7-8df6-98bed51bbca5"}
+{"ts":"2026-12-05T20:05:00.198Z","event":"session-end","stage":"research","sessionId":"64208a96-18d6-40d7-8df6-98bed51bbca5","endedBy":"completed","percent":24,"costUsd":0.2520257}
+{"ts":"2026-12-05T20:05:00.200Z","event":"stage-finished","stage":"research","status":"DONE"}
