@@ -195,3 +195,5 @@
 {"ts":"2026-12-05T19:57:49.747Z","event":"session-start","stage":"docs","sessionId":"fe293a08-c6f4-4474-b443-72a6117f3e4a"}
 {"ts":"2026-12-05T19:58:48.339Z","event":"session-end","stage":"docs","sessionId":"fe293a08-c6f4-4474-b443-72a6117f3e4a","endedBy":"completed","percent":24,"costUsd":0.2741873}
 {"ts":"2026-12-05T19:58:48.343Z","event":"stage-finished","stage":"docs","status":"DONE"}
+{"ts":"2026-12-05T19:58:48.407Z","event":"committed","stage":"docs"}
+{"ts":"2026-12-05T19:58:48.408Z","event":"done","totalCostUsd":27.74}
