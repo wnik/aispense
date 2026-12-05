@@ -138,3 +138,8 @@
 {"ts":"2026-12-05T16:46:26.364Z","event":"session-start","stage":"fe-review","sessionId":"5198bf1e-a47d-4634-91ee-e109b6a1d6e5"}
 {"ts":"2026-12-05T16:47:10.084Z","event":"session-end","stage":"fe-review","sessionId":"5198bf1e-a47d-4634-91ee-e109b6a1d6e5","endedBy":"completed","percent":20,"costUsd":0.3639255}
 {"ts":"2026-12-05T16:47:10.088Z","event":"stage-finished","stage":"fe-review","status":"PASS","findings":{"critical":0,"high":0,"medium":2,"low":4}}
+{"ts":"2026-12-05T16:47:10.143Z","event":"committed","stage":"fe-review"}
+{"ts":"2026-12-05T16:47:10.144Z","event":"session-begin","stage":"security","agent":"security-reviewer","iteration":0}
+{"ts":"2026-12-05T16:47:10.368Z","event":"session-start","stage":"security","sessionId":"a4d02b03-c79e-4575-90f4-e5ef5abc52f5"}
+{"ts":"2026-12-05T16:48:24.604Z","event":"session-end","stage":"security","sessionId":"a4d02b03-c79e-4575-90f4-e5ef5abc52f5","endedBy":"completed","percent":29,"costUsd":0.6636365}
+{"ts":"2026-12-05T16:48:24.606Z","event":"stage-finished","stage":"security","status":"PASS","findings":{"critical":0,"high":0,"medium":2,"low":2}}
