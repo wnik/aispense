@@ -1,0 +1,17 @@
+Production smoke test, 2026-12-05T21:01:35Z
+PASS  GET / serves the app over HTTPS (200)
+PASS  HTTP redirects to the same URL over HTTPS (301)
+PASS  GET /api/users/me without a session is 401 JSON
+PASS  responses do not reveal the PHP version (no X-Powered-By)
+PASS  GET /api/docs without a session is 404 JSON (no API docs in production)
+PASS  GET /api/docs/openapi.json without a session is 404 JSON (no API docs in production)
+PASS  GET /api/docs/assets/swagger-ui-bundle.js without a session is 404 JSON (no API docs in production)
+PASS  POST /api/sessions with a wrong password is 401
+PASS  POST /api/sessions is 204, sets __Host-jwt (Secure, HttpOnly, SameSite=Strict, Path=/, no Domain), no token in the body
+PASS  GET /api/users/me with the session cookie returns the user (200)
+PASS  GET /api/docs with a session is 404 JSON (no API docs in production)
+PASS  GET /api/docs/openapi.json with a session is 404 JSON (no API docs in production)
+PASS  GET /api/docs/assets/swagger-ui-bundle.js with a session is 404 JSON (no API docs in production)
+PASS  an unknown API route is 404 JSON
+PASS  DELETE /api/sessions/current is 204 and ends the session (GET /api/users/me is 401)
+All production smoke checks passed.

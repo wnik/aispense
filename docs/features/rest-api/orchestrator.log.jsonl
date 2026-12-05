@@ -105,3 +105,16 @@
 {"ts":"2026-12-05T20:53:38.817Z","event":"session-start","stage":"quality-gate","sessionId":"624df14d-fabc-45fc-ab6c-4b98add7bcbf"}
 {"ts":"2026-12-05T20:56:30.420Z","event":"session-end","stage":"quality-gate","sessionId":"624df14d-fabc-45fc-ab6c-4b98add7bcbf","endedBy":"completed","percent":36,"costUsd":0.3800246}
 {"ts":"2026-12-05T20:56:30.424Z","event":"stage-finished","stage":"quality-gate","status":"PASS","findings":{"critical":0,"high":0,"medium":2,"low":12}}
+{"ts":"2026-12-05T20:56:30.479Z","event":"committed","stage":"quality-gate"}
+{"ts":"2026-12-05T20:56:30.480Z","event":"session-begin","stage":"verify","agent":"verifier","iteration":0}
+{"ts":"2026-12-05T20:56:30.696Z","event":"session-start","stage":"verify","sessionId":"85968376-59a2-42b0-a4e2-d80437ef3f35"}
+{"ts":"2026-12-05T20:57:52.922Z","event":"handoff-requested","stage":"verify","percent":50,"handoffPath":"docs/features/rest-api/handoffs/HANDOFF-rest-api-verifier-01.md"}
+{"ts":"2026-12-05T20:57:52.925Z","event":"tool-denied","stage":"verify","tool":"Bash","reason":"This Bash call was NOT run.\nCONTEXT HANDOFF REQUIRED: this session has used ~50% of its context window.\nStop the current task now. Do not start new work and do not change code.\nWrite the handoff file docs/features/rest-api/handoffs/HANDOFF-rest-api-verifier-01.md (follow .claude/skills/handoff/SKILL.md) with these sections:\n1. Project goal  2. Current implementation state  3. Completed tasks  4. Changed files\n5. Important technical decisions  6. Known bugs  7. Next tasks  8. Exact place where work was interrupted.\nBe specific enough that a new session can continue without this conversation. Then end your turn."}
+{"ts":"2026-12-05T20:58:28.875Z","event":"session-end","stage":"verify","sessionId":"85968376-59a2-42b0-a4e2-d80437ef3f35","endedBy":"handoff","percent":52,"costUsd":1.4170674999999997}
+{"ts":"2026-12-05T20:58:28.877Z","event":"session-begin","stage":"verify","agent":"verifier","handoffIn":"docs/features/rest-api/handoffs/HANDOFF-rest-api-verifier-01.md","iteration":0}
+{"ts":"2026-12-05T20:58:29.167Z","event":"session-start","stage":"verify","sessionId":"b19c1ae4-1692-43b6-8950-862aade2d491"}
+{"ts":"2026-12-05T21:04:32.891Z","event":"branch","branch":"feature/rest-api"}
+{"ts":"2026-12-05T21:04:32.894Z","event":"session-begin","stage":"verify","agent":"verifier","handoffIn":"docs/features/rest-api/handoffs/HANDOFF-rest-api-verifier-01.md","iteration":0}
+{"ts":"2026-12-05T21:04:33.266Z","event":"session-start","stage":"verify","sessionId":"187fcf85-64ca-4132-b882-e8986cade1a2"}
+{"ts":"2026-12-05T21:04:54.927Z","event":"session-end","stage":"verify","sessionId":"187fcf85-64ca-4132-b882-e8986cade1a2","endedBy":"completed","percent":22,"costUsd":0.34213}
+{"ts":"2026-12-05T21:04:54.941Z","event":"stage-finished","stage":"verify","status":"PASS","findings":{"critical":0,"high":0,"medium":2,"low":13}}
