@@ -131,6 +131,8 @@ All agents follow:
 - WCAG 2.1 AA accessibility in the frontend
 - frontend in TypeScript (strict): no `.js`/`.jsx` source files, no `any`, no non-null
   assertions or unchecked casts to silence the compiler
+- frontend styles in Sass (SCSS), compiled and bundled by Vite for the smallest production
+  CSS: no plain `.css` source files; shared SCSS (tokens, mixins, breakpoints) through `@use`
 - clean code: DRY, KISS (and YAGNI), small single-purpose units, intention-revealing
   names, explicit types, no dead code
 - backend: PSR-4 autoloading (`App\` → `backend/src/`, `App\Tests\` → `backend/tests/`:
