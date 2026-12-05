@@ -153,12 +153,14 @@ Each run stops with an exit code:
 - `0`: done.
 - `1`: halted. Read `docs/features/<feature>/progress.md`, fix the cause, then `--resume`
   (add `--reset-limits` if a limit stopped it).
-- `2`: waiting for you. Approve with `--resume --approve`, or answer `questions.md` and
+- `2`: waiting for you. Approve with `--resume --approve` (or ask for changes with
+  `--resume --revise "..."`), or answer `questions.md` and
   `--resume`.
 
 | Option | Meaning |
 |---|---|
 | `--auto` | Do not stop for the architecture approval |
+| `--revise "<changes>"` | With `--resume` at the approval: send the architecture back to the architect with these changes; it stops for approval again |
 | `--commit` | Commit each approved stage on `feature/<feature>` |
 | `--max-cost <usd>` | Stop when the total cost reaches this amount |
 | `--model <id>` / `AISPENSE_MODEL` | Overrides the `model:` of every agent (by default each agent uses the model in its frontmatter) |
