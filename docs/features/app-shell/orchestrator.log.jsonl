@@ -129,3 +129,12 @@
 {"ts":"2026-12-05T16:41:42.019Z","event":"session-start","stage":"fe","sessionId":"ba98a9d4-4171-4f82-9475-f07aef9d6e8b"}
 {"ts":"2026-12-05T16:43:41.148Z","event":"session-end","stage":"fe","sessionId":"ba98a9d4-4171-4f82-9475-f07aef9d6e8b","endedBy":"completed","percent":20,"costUsd":0.389308}
 {"ts":"2026-12-05T16:43:41.150Z","event":"stage-finished","stage":"fe","status":"DONE"}
+{"ts":"2026-12-05T16:43:41.260Z","event":"committed","stage":"fe"}
+{"ts":"2026-12-05T16:43:41.262Z","event":"session-begin","stage":"fe-review","agent":"code-reviewer-fe","iteration":0}
+{"ts":"2026-12-05T16:43:41.511Z","event":"session-start","stage":"fe-review","sessionId":"9281f22d-a777-48ab-9aa3-2ad08137acae"}
+{"ts":"2026-12-05T16:45:51.986Z","event":"handoff-requested","stage":"fe-review","percent":50,"handoffPath":"docs/features/app-shell/handoffs/HANDOFF-app-shell-code-reviewer-fe-01.md"}
+{"ts":"2026-12-05T16:46:26.094Z","event":"session-end","stage":"fe-review","sessionId":"9281f22d-a777-48ab-9aa3-2ad08137acae","endedBy":"handoff","percent":53,"costUsd":1.235357}
+{"ts":"2026-12-05T16:46:26.098Z","event":"session-begin","stage":"fe-review","agent":"code-reviewer-fe","handoffIn":"docs/features/app-shell/handoffs/HANDOFF-app-shell-code-reviewer-fe-01.md","iteration":0}
+{"ts":"2026-12-05T16:46:26.364Z","event":"session-start","stage":"fe-review","sessionId":"5198bf1e-a47d-4634-91ee-e109b6a1d6e5"}
+{"ts":"2026-12-05T16:47:10.084Z","event":"session-end","stage":"fe-review","sessionId":"5198bf1e-a47d-4634-91ee-e109b6a1d6e5","endedBy":"completed","percent":20,"costUsd":0.3639255}
+{"ts":"2026-12-05T16:47:10.088Z","event":"stage-finished","stage":"fe-review","status":"PASS","findings":{"critical":0,"high":0,"medium":2,"low":4}}
