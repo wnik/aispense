@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { loadAgent } from '../src/agents.ts';
 import { readmeDiagramErrors } from '../src/artifacts.ts';
-import { ORDER, STAGES, pendingCheckpoint, route, scopePath, type StageId } from '../src/pipeline.ts';
+import { ORDER, STAGES, handoffLimitExceeded, pendingCheckpoint, route, scopePath, type StageId } from '../src/pipeline.ts';
 
 const REPO_ROOT = resolve(import.meta.dirname, '..', '..');
 const after = (id: StageId) => ORDER.slice(ORDER.indexOf(id) + 1);
@@ -89,4 +89,18 @@ test('the run waits for the requirements approval after research and for the des
   assert.equal(pendingCheckpoint('be', ['research']), 'architecture');
   assert.equal(pendingCheckpoint('be', ['research', 'architecture']), undefined);
   assert.equal(pendingCheckpoint('be', ['architecture']), 'research');
+});
+
+test('implementation stages may hand off 20 times, other stages 6', () => {
+  const run = (n: number) => ({ sessions: Array.from({ length: n }, () => ({ endedBy: 'handoff' })) });
+  assert.equal(handoffLimitExceeded(run(7), 'doc'), true);
+  assert.equal(handoffLimitExceeded(run(7), 'impl'), false);
+  assert.equal(handoffLimitExceeded(run(20), 'impl'), false);
+  assert.equal(handoffLimitExceeded(run(21), 'impl'), true);
+});
+
+test('handoffs before a reset do not count', () => {
+  const sessions = Array.from({ length: 7 }, () => ({ endedBy: 'handoff' }));
+  assert.equal(handoffLimitExceeded({ sessions, handoffsCountFrom: 7 }, 'doc'), false);
+  assert.equal(handoffLimitExceeded({ sessions, handoffsCountFrom: 0 }, 'doc'), true);
 });

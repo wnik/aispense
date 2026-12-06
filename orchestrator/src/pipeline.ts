@@ -186,6 +186,8 @@ export const LIMITS = {
   maxEscalations: 2,
   /** Sessions per stage run that end in a context handoff. */
   maxHandoffsPerStage: 6,
+  /** The same for implementation stages (be, fe), which build a whole feature in one stage. */
+  maxImplHandoffsPerStage: 20,
   /** Extra sessions to repair an artifact that fails validation. */
   maxValidationRetries: 2,
 } as const;
@@ -258,4 +260,17 @@ export function route(current: StageId, outcome: Outcome, remaining: StageId[]):
       return { kind: 'escalate', queue: ORDER.slice(ORDER.indexOf(target)), target };
     }
   }
+}
+
+/** The handoff limit of a stage kind, and whether a stage run has gone past it. */
+export function handoffLimit(kind: Stage['kind']): number {
+  return kind === 'impl' ? LIMITS.maxImplHandoffsPerStage : LIMITS.maxHandoffsPerStage;
+}
+
+export function handoffLimitExceeded(
+  run: { sessions: { endedBy: string }[]; handoffsCountFrom?: number },
+  kind: Stage['kind'],
+): boolean {
+  const counted = run.sessions.slice(run.handoffsCountFrom ?? 0).filter((s) => s.endedBy === 'handoff');
+  return counted.length > handoffLimit(kind);
 }
