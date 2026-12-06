@@ -6,10 +6,13 @@ status: DONE
 
 # Architecture: document-upload
 
-Inputs: `research.md` (FR-1..FR-44, NFR-1..NFR-38, human decisions Q-1..Q-10), `plan.md`
-(T-1..T-40), `correctness-matrix.md`, `README.md`, the repository as of commit `0d6a6ea`.
-This version replaces the first architecture (CHAR(36) ids, DECIMAL amounts, OFFSET pagination)
-completely.
+Inputs: `research.md` (FR-1..FR-47, NFR-1..NFR-39, human decisions Q-1..Q-13), `plan.md`
+(T-1..T-43), `correctness-matrix.md`, `README.md`, the repository as of commit `19ff942`.
+This revision adds the human's decisions after the previous architecture review: a two-level
+category hierarchy with a seeded taxonomy of 56 system categories (FR-35, FR-45, FR-47, NFR-39),
+an optional discount per line item with the line total stored as printed (FR-46, Q-12 (b)) and
+the unit of measure as a closed `TINYINT` enum (FR-46). Everything else (ids, money, storage,
+keyset pagination, scale rules) is unchanged from the reviewed version.
 
 ## Overview
 
@@ -34,7 +37,7 @@ frontend/src/
     users/        (existing) session, sessionEnded
     uploads/      NEW  file selection, per-file checks, saga worker pool, retries, panel
     documents/    NEW  list (keyset, filter, count), detail, details/optional/lines forms, delete
-    categories/   NEW  system + own categories, create own, CategoryPicker
+    categories/   NEW  two-level tree (system + own), create own, searchable CategoryPicker
     vendors/      NEW  debounced search, find-or-create, VendorPicker
   shared/
     api/          client (axios), apiFailure (+ validation, tooLarge, rateLimited, isRetryable)
@@ -47,10 +50,12 @@ backend/src/
                   Infrastructure/Persistence/Doctrine/{UuidBinaryType,TinyIntType}
   Identity/       + Contract/CurrentUser, Infrastructure/Security/SecurityCurrentUser
   Document/       NEW
-    Domain/         Document aggregate, Money/Currency, Vendor, Category, lines, ports
+    Domain/         Document aggregate, Money/Currency, Vendor, Category (two levels), lines
+                    (items with unit, discount, VAT rate), ports
     Application/    use cases (upload, details, data, lines, delete, vendor, category), query ports
     Infrastructure/ Http controllers, Doctrine/DBAL adapters, LocalFileStorage, rate limits, CLI
-    Contract/       ExpenseQuery (complete documents only) for expense-insights
+    Contract/       ExpenseQuery (complete documents only; filter and sums by a category,
+                    a top-level category including its subcategories) for expense-insights
 
 MySQL 8.4                     users (Identity) | documents, vendors, categories, document_items,
                               document_vat_lines (Document) | cache_items (rate-limit store)
@@ -65,8 +70,9 @@ MySQL 8.4                     users (Identity) | documents, vendors, categories,
 - **Added** frontend nodes `src/features/uploads` (background queue and progress panel),
   `src/features/documents` (Documents page with status, filter, forms), and one node for
   `src/features/categories` + `src/features/vendors` (pickers) (NFR-25, FR-5..FR-23).
-- **Added** backend context `Document` (documents with status, vendors, categories, items,
-  VAT lines; storage port) and its `Contract: ExpenseQuery` (FR-25); the edge
+- **Added** backend context `Document` (documents with status, vendors, two-level categories,
+  items, VAT lines; storage port) and its `Contract: ExpenseQuery` (FR-25, sums by a category
+  including its subcategories, NFR-39); the edge
   `Document → Identity Contract (CurrentUser)` (FR-24, NFR-1).
 - **Added** data store "Shared documents folder `/app/var/documents`" with a write edge from
   the Document context's filesystem adapter and a read edge from nginx's internal location
@@ -75,6 +81,9 @@ MySQL 8.4                     users (Identity) | documents, vendors, categories,
   by `X-Accel-Redirect`; the MySQL label lists the new tables and the rate-limit store (FR-44).
 - **Changed** `src/app` label (Documents route and the persistent upload panel slot).
 - Kept: the user, developer/Swagger, users module, shared FE, Identity, Shared kernel.
+- The category hierarchy, item discount and unit enum are inside the Document context and the
+  categories module, so they change node labels only, not the node set (the diagram stays at
+  container and module level).
 
 ## Backend components
 
@@ -85,7 +94,7 @@ MySQL 8.4                     users (Identity) | documents, vendors, categories,
 | Document | Identity | `App\Identity\Contract\CurrentUser` (interface, `id(): int`) | owner of every request comes from the authenticated identity (FR-24, NFR-7) |
 | Document | Shared | `Shared\Domain` carriers, `Shared\Infrastructure` HTTP/OpenAPI/Doctrine types | no business rules in Shared |
 | Identity | Shared | unchanged | |
-| expense-insights (later) | Document | `App\Document\Contract\ExpenseQuery` | complete documents only (FR-25) |
+| expense-insights, chat (later) | Document | `App\Document\Contract\ExpenseQuery` | complete documents only; filter and sum by a category with its subcategories (FR-25, NFR-39) |
 
 No integration events in this run. The `document-ocr` feature will add a `DocumentUploaded`
 message dispatched by `UploadDocument` (see ADR-15); nothing for it is built now (T-25).
@@ -105,9 +114,9 @@ Domain, Contract and PSR; therefore transactions, ids and clocks are ports (belo
 | `Document\` | `Document` (aggregate root), `DocumentId`, `OwnerId` (int > 0), `DocumentKind` (int enum receipt=1, invoice=2, bill=3), `DocumentStatus` (int enum details_missing=1, complete=2), `IdempotencyKey` (UUID text), `ExpenseDetails` (embeddable), `DocumentExtras` (embeddable), `DocumentDates` (embeddable), `Buyer` (embeddable), `PaymentMethod` (int enum cash=1, card=2, transfer=3, other=4), `DocumentRepository` (port), `DocumentNotFound`, `DocumentCurrencyMissing` | status `complete` ⇔ all five details set and valid; status never comes from input; `completeDetails()` sets all five at once (FR-13, FR-14); kind changeable any time (FR-16); billing period `to ≥ from`, `dueDate ≥ issueDate` when both given (FR-39); lines accepted only when a currency is set (FR-34) |
 | `File\` | `StoredFile` (embeddable: storage key, size, media type, sha256, display name), `StorageKey`, `MediaType` (enum jpeg/png/pdf with `fromSignature(string $head): ?self`, `extension()`, `mimeType()`), `FileStorage` (port), `FileTooLarge`, `UnsupportedMediaType` | `MAX_BYTES = 10_485_760` (one owner of "10 MB", FR-2); content decided by magic bytes, never by name or declared type (FR-3); storage key generated from the document id and the detected type only (NFR-8); display name sanitised (basename, no control chars, ≤ 255) |
 | `Money\` | `Money` (minor int + `Currency`; `fromDecimal(string, Currency)`, `toDecimal(): string`), `Currency` (code + minor digits), `Iso4217` (the single code → minor-digits map, ISO 4217 list as of 2026) | amount > 0, ≤ `999_999_999_999` minor units (< 2^53, safe in JS and BIGINT), fraction digits ≤ the currency's (JPY 0, PLN 2, KWD 3); no float: parsing is string/int only (NFR-19) |
-| `Lines\` | `DocumentLines` (items + VAT lines, validated together), `DocumentItem`, `VatLine`, `Quantity` (milli int, > 0, ≤ 3 digits), `VatRate` (int enum pl_23=1, pl_8=2, pl_5=3, pl_0=4, exempt=5, not_subject=6; `apiValue()` "23","8","5","0","zw","np"; `basisPoints(): ?int`) | ≤ 200 items, ≤ 10 VAT lines, one VAT line per rate; description 1–200; unit ≤ 16; unit price, line total, net, VAT, gross ≥ 0 in the document currency; totals not forced to add up (FR-31, FR-42); no session/form assumption (FR-33) |
+| `Lines\` | `DocumentLines` (items + VAT lines, validated together), `DocumentItem`, `VatLine`, `Quantity` (milli int, > 0, ≤ 3 digits, ≤ 999 999 999 999 milli), `UnitOfMeasure` (int enum pcs=1, kg=2, g=3, l=4, ml=5, kwh=6, m3=7, h=8, service=9, other=10; `apiValue()` "pcs","kg","g","l","ml","kWh","m3","h","service","other"), `LineAmountBound` (`of(Quantity, int $unitPriceMinor): int`), `VatRate` (int enum pl_23=1, pl_8=2, pl_5=3, pl_0=4, exempt=5, not_subject=6; `apiValue()` "23","8","5","0","zw","np"; `basisPoints(): ?int`) | ≤ 200 items, ≤ 10 VAT lines, one VAT line per rate; description 1–200; unit and VAT rate from their closed sets or null; unit price, line total, net, VAT, gross ≥ 0 in the document currency; discount absent ⇒ 0; `0 ≤ discount ≤ bound` and `0 ≤ lineTotal ≤ bound` where `bound = LineAmountBound::of(quantity, unitPrice)` = round half up of quantity × unit price, integer only: `whole = intdiv(q, 1000)`, `frac = q % 1000`, `bound = whole × p + intdiv(frac × p + 500, 1000)`, saturated at the `Money` maximum before the multiplication can overflow (`p > intdiv(MAX, whole)`); no equality check of line total against quantity × price − discount (FR-46, Q-12 (b), NFR-19); totals not forced to add up (FR-31, FR-42); no session/form assumption (FR-33) |
 | `Vendor\` | `Vendor` (entity), `VendorId`, `VendorName` (1–200, `key()` = trimmed, collapsed spaces, `mb_strtolower`), `TaxId` (`fromInput()`: strips `PL` and dashes/spaces; 10 digits ⇒ NIP checksum weights 6,5,7,2,3,4,5,6,7 mod 11; otherwise free text ≤ 32), `Address` (street ≤ 200, postal code ≤ 16, city ≤ 100, country ISO 3166-1 alpha-2 pattern), `VendorRepository` (port), `VendorNotFound` | FR-36, FR-37, FR-41 (buyer reuses `TaxId` and `Address`) |
-| `Category\` | `Category` (entity; `ownerId` null = system), `CategoryId`, `CategoryName` (1–50), `CategoryRepository` (port), `CategoryNotFound`, `CategoryLimitReached` | system categories immutable (no mutator exists); ≤ 200 own categories per owner (NFR-12); FR-35 |
+| `Category\` | `Category` (entity: id, `ownerId` null = system, `parentId` null = top-level, `name`, `siblingScope`), `CategoryId` (with `TOP_LEVEL_SCOPE` = the nil UUID), `CategoryName` (1–50, trimmed, inner spaces collapsed, no control characters), `CategoryCatalog` (domain service: `createOwn(OwnerId, CategoryName, ?Category $parent, int $ownCount, ?Category $sameNameSibling)`), `CategoryScope` (value object: a category id plus the ids of its subcategories; built by `CategoryRepository::scopeOf()`), `CategoryRepository` (port), `CategoryNotFound`, `CategoryLimitReached`, `CategoryTooDeep`, `CategoryNameTaken` | exactly two levels: `Category::subcategoryOf(parent)` rejects a parent whose `parentId` is set (`CategoryTooDeep`, 422 `parentId`); the parent must be visible (system or own) else `CategoryNotFound` (404, NFR-7); `siblingScope` = parent id or `TOP_LEVEL_SCOPE`, the level in which a name is unique; a name equal to a visible system category in the same scope ⇒ `CategoryNameTaken` (422 `name`, Q-13 (a)); the same own name in the same scope ⇒ the existing own category (idempotent, NFR-17); system categories immutable (no mutator exists) and categories are never moved, so depth cannot change after creation; ≤ 200 own categories per owner (NFR-12); FR-35 |
 | root | `IdGenerator` (port: `next(): string` canonical UUID v7), `Clock` (port: `today(): DateTimeImmutable` in the business time zone) | ids generated before persistence (NFR-15) |
 
 `Document` holds ten fields: id, ownerId, kind, status, file (`StoredFile`), idempotencyKey,
@@ -130,11 +139,11 @@ results out; PSR logger only:
 |---|---|---|---|
 | `UploadDocument` | find by (owner, key) → replay or conflict; detect `MediaType` from the first 8 bytes; size check; `IdGenerator`; `FileStorage::put()`; insert row; on unique violation of the key delete own file and re-read the winner | file first (outside), then one INSERT; on DB failure the file is deleted (compensation) | unique `(owner_id, idempotency_key)`; replay with the same sha256 → the original document; different sha256 → `IdempotencyKeyConflict` (FR-12, NFR-17) |
 | `UpdateDocument` | load owned; `changeKind` and/or `updateExtras` (merge-patch semantics) | one UPDATE | same body ⇒ same state |
-| `CompleteDocumentDetails` | load owned; `VendorRepository::getOwned`, `CategoryRepository::getAccessible` (404 otherwise); `completeDetails` | one transaction, one UPDATE | same body ⇒ same state |
+| `CompleteDocumentDetails` | load owned; `VendorRepository::getOwned`, `CategoryRepository::getAccessible` (either level; 404 otherwise); `completeDetails` | one transaction, one UPDATE | same body ⇒ same state |
 | `ReplaceDocumentLines` | lock owned document (`SELECT … FOR UPDATE`); `assertAcceptsLines`; check all item categories accessible in one `IN` query; `DocumentLinesRepository::replace()` (delete + one multi-row insert per table); `touch()` | one transaction | full replacement: same body ⇒ same content (item ids are regenerated; they are only row keys) |
 | `DeleteDocument` | load owned; delete row (items and VAT lines cascade); then `FileStorage::delete()`; a failed file delete is logged and left to the sweeper | DB delete commits first; file after | repeat ⇒ 404, nothing else changes |
 | `FindOrCreateVendor` | normalise; `VendorRepository::findOrCreate()` (insert-ignore on the unique keys, then select) | single statement pair | same input ⇒ same vendor |
-| `CreateCategory` | count own < 200; find by name among system + own; insert-ignore; select | single statement pair | same name ⇒ same category |
+| `CreateCategory` | parent (if given) by `getAccessible` (404 otherwise); `CategoryRepository::ownCount(owner)`; `findInScope(owner, siblingScope, name)` (system or own, column collation); `CategoryCatalog::createOwn(...)` ⇒ existing own, `CategoryNameTaken`, `CategoryTooDeep`, `CategoryLimitReached` or a new `Category`; `insertIgnore` on `uniq_categories_owner_scope_name`, then select the winner | no transaction (single-row insert; the unique index settles races) | same parent + name ⇒ same category (201 first, 200 after) (NFR-17) |
 | `SweepOrphanedFiles` | list ≤ 500 storage keys older than 1 h in the given month folders; `DocumentRepository::existingIds()` one `IN` query; delete unreferenced files and stale `.part` files | none | re-runnable |
 
 Application ports: `TransactionRunner` (`run(callable)`), `IncomingFile` (`size()`, `head(int)`,
@@ -142,7 +151,7 @@ Application ports: `TransactionRunner` (`run(callable)`), `IncomingFile` (`size(
 read ports `DocumentListQuery` (`page(OwnerId, ?DocumentStatus, ?DocumentId $after, int $limit)`,
 `countByStatus(OwnerId, DocumentStatus, int $cap)`), `DocumentDetailQuery` (`get(OwnerId, DocumentId)`),
 `VendorSearch` (`search(OwnerId, string $prefix, ?cursor, int $limit)`), `CategoryList`
-(`accessible(OwnerId)`). Reads return plain readonly DTOs (CQRS-lite: queries bypass the
+(`accessible(OwnerId)`: system + own rows with `parentId`, ≤ 256 rows, one query). Reads return plain readonly DTOs (CQRS-lite: queries bypass the
 aggregate, writes go through it).
 
 Logging (NFR-11): `document.uploaded|upload_replayed|upload_conflict|upload_rejected|details_completed|updated|lines_replaced|deleted|file_delete_failed`,
@@ -181,15 +190,30 @@ exceptions carry fixed messages.
 - `Cli/SweepOrphanedFilesCommand` — `app:documents:sweep-orphans [--month=YYYY-MM]... [--limit=500]`.
 - `Contract/DbalExpenseQuery` — implements `Contract\ExpenseQuery`.
 
-**Contract (`Document/Contract/`)**: `ExpenseQuery::page(int $ownerId, ?string $afterDocumentId, int $limit): ExpensePage`;
-`ExpensePage { list<ExpenseView> items; ?string nextAfter }`; `ExpenseView { documentId, expenseDate (Y-m-d),
-amountMinor int, currency, categoryId, categoryName, vendorId, vendorName }`. Only status
-`complete` (FR-25), served by `idx_documents_owner_status_id`. No endpoint uses it in this run.
+**Contract (`Document/Contract/`)** (FR-25, NFR-39), plain PHP types only:
+
+- `ExpenseQuery::page(int $ownerId, ?string $categoryId, ?string $afterDocumentId, int $limit): ExpensePage`;
+  `ExpensePage { list<ExpenseView> items; ?string nextAfter }`; `ExpenseView { documentId, expenseDate (Y-m-d),
+  amountMinor int, currency, categoryId, categoryName, parentCategoryId, parentCategoryName, vendorId, vendorName }`.
+- `ExpenseQuery::documentTotals(int $ownerId, string $categoryId): list<CurrencyTotal>` — sum of
+  complete documents whose main category is in the scope.
+- `ExpenseQuery::itemTotals(int $ownerId, string $categoryId): list<CurrencyTotal>` — sum of the
+  line totals of items of complete documents whose effective category
+  (`COALESCE(item.category_id, document.category_id)`) is in the scope.
+- `CurrencyTotal { currency, amountMinor int }` (one per currency; never mixed).
+- Scope resolution: `$categoryId` must be visible to the owner (else empty result); a top-level
+  id expands to itself plus its subcategories by one query on `categories`
+  (`WHERE id = ? OR parent_id = ?`, PK + `idx_categories_parent_id`, ≤ 1 + 200 + 38 ids), then
+  `category_id IN (…)` — no recursion, because the depth is exactly two (NFR-39). The same
+  `CategoryRepository::scopeOf()` serves the contract and nothing else, so the "top-level includes
+  its subcategories" rule has one owner.
+- Only status `complete`. Served by `idx_documents_owner_status_id` (page without category) and
+  `idx_documents_category_owner_status` (page and sums with a category). No endpoint uses it in this run.
 
 **Configuration**
 
-- `services.yaml`: `app.documents_dir: '%env(default:app.documents_dir_default:DOCUMENTS_DIR_IN_CONTAINER)%'`
-  resolving to `/app/var/documents` (FR-27); `when@test`: `%kernel.project_dir%/var/test-documents`,
+- `services.yaml`: `app.documents_dir: '%kernel.project_dir%/var/documents'` (= `/app/var/documents`,
+  the container mount of the host folder `DOCUMENTS_DIR`, FR-27); `when@test`: `%kernel.project_dir%/var/test-documents`,
   emptied by `ApiTestCase` after each test; `app.business_timezone: Europe/Warsaw`;
   `app.file_delivery: x_accel` (prod and test), `stream` in `when@dev` (ADR-7); exclude
   `src/*/Domain/` and `src/*/Contract/` from service registration except ports' implementations.
