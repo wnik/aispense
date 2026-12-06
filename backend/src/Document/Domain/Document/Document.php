@@ -7,6 +7,7 @@ namespace App\Document\Domain\Document;
 use App\Document\Domain\File\IncomingFile;
 use App\Document\Domain\File\StoredFile;
 use App\Document\Domain\Money\Currency;
+use App\Shared\Domain\ValidationFailed;
 use DateTimeImmutable;
 
 /**
@@ -61,12 +62,16 @@ final class Document
     }
 
     /**
-     * Complete details promote the document to complete; the status never moves back.
+     * Sets all five details at once and makes the document complete, so a complete document
+     * always has every required detail; partial details are rejected.
      */
     public function completeDetails(ExpenseDetails $details, DateTimeImmutable $now): void
     {
+        if (!$details->isComplete()) {
+            throw ValidationFailed::forField('details', 'Amount, currency, date, vendor and category are all required.');
+        }
         $this->details = $details;
-        if ($details->isComplete() && DocumentStatus::Complete->value !== $this->status) {
+        if (DocumentStatus::Complete->value !== $this->status) {
             $this->status = DocumentStatus::Complete->value;
         }
         $this->touch($now);

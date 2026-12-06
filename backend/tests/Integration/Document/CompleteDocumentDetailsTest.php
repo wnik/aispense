@@ -116,6 +116,15 @@ final class CompleteDocumentDetailsTest extends DocumentTestCase
         }
     }
 
+    public function testAFutureDateIsReportedTogetherWithTheOtherViolations(): void
+    {
+        $this->send('PUT', '/api/documents/'.$this->documentId.'/details', ['amount' => '0', 'expenseDate' => '2999-01-01']);
+
+        $body = $this->assertProblem(422, 'validation_failed', 'amount');
+        self::assertIsArray($body['violations'] ?? null);
+        self::assertSame(['amount', 'expenseDate', 'vendorId', 'categoryId'], array_column($body['violations'], 'field'));
+    }
+
     public function testAStatusSentByTheClientIsIgnored(): void
     {
         $this->send('PATCH', '/api/documents/'.$this->documentId, ['status' => 'complete']);

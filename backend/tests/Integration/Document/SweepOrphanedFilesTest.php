@@ -41,6 +41,39 @@ final class SweepOrphanedFilesTest extends DocumentTestCase
         self::assertFileDoesNotExist($unfinished);
     }
 
+    public function testSuccessiveRunsReachAnOrphanBeyondTheLimit(): void
+    {
+        $this->signInAsNewUser('anna@example.com');
+        $referenced = [];
+        for ($index = 0; $index < 3; ++$index) {
+            $files = glob($this->documentsDir().'/*/*/'.$this->uploadDocument(SampleFiles::png((string) $index)).'.png');
+            self::assertIsArray($files);
+            self::assertCount(1, $files);
+            $referenced[] = $files[0];
+        }
+        $folder = \dirname($referenced[0] ?? self::fail('No file was stored.'));
+        $orphan = $folder.'/ffffffff-0000-7000-8000-000000000001.pdf';
+        file_put_contents($orphan, 'x');
+        foreach ([...$referenced, $orphan] as $file) {
+            touch($file, time() - 7200);
+        }
+        $month = ['--month' => [str_replace('/', '-', substr($folder, -7))], '--limit' => '2'];
+
+        $first = $this->runCommand('app:documents:sweep-orphans', $month);
+        self::assertStringContainsString('Checked 2 files: removed 0 orphaned', $first->getDisplay());
+        self::assertFileExists($orphan, 'The two first files are referenced; the orphan is beyond the limit.');
+
+        $second = $this->runCommand('app:documents:sweep-orphans', $month);
+        self::assertStringContainsString('Checked 2 files: removed 1 orphaned', $second->getDisplay());
+        self::assertFileDoesNotExist($orphan);
+
+        $third = $this->runCommand('app:documents:sweep-orphans', $month);
+        self::assertStringContainsString('Checked 2 files: removed 0 orphaned', $third->getDisplay(), 'After the end of the folder the sweep starts again.');
+        foreach ($referenced as $file) {
+            self::assertFileExists($file);
+        }
+    }
+
     public function testAMonthCanBeChosenAndAMalformedOneIsRefused(): void
     {
         $tester = $this->runCommand('app:documents:sweep-orphans', ['--month' => ['2020-01'], '--limit' => '10']);

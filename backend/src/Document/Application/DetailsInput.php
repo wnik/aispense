@@ -35,7 +35,7 @@ final readonly class DetailsInput
         $collector = new ViolationCollector();
         $currency = $collector->attempt(fn (): Currency => Currency::fromCode($this->currency ?? Currency::DEFAULT));
         $amount = null === $currency ? null : $collector->attempt(fn (): Money => Money::positive(self::required($this->amount, 'amount'), $currency, 'amount'));
-        $date = $collector->attempt(fn (): DateTimeImmutable => CalendarDate::required(self::required($this->expenseDate, 'expenseDate'), 'expenseDate'));
+        $date = $collector->attempt(fn (): DateTimeImmutable => ExpenseDetails::pastExpenseDate(CalendarDate::required(self::required($this->expenseDate, 'expenseDate'), 'expenseDate'), $today));
         $vendorId = $collector->attempt(fn (): string => UuidFormat::canonical(self::required($this->vendorId, 'vendorId'), 'vendorId'));
         $categoryId = $collector->attempt(fn (): string => UuidFormat::canonical(self::required($this->categoryId, 'categoryId'), 'categoryId'));
         if (null === $amount || null === $date || null === $vendorId || null === $categoryId) {

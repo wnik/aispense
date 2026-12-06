@@ -28,11 +28,19 @@ final readonly class ExpenseDetails
      */
     public static function complete(Money $amount, DateTimeImmutable $expenseDate, string $vendorId, string $categoryId, DateTimeImmutable $today): self
     {
+        return new self($amount->minor, $amount->currency->code, self::pastExpenseDate($expenseDate, $today), $vendorId, $categoryId);
+    }
+
+    /**
+     * The expense date, refused when it is after today in the business time zone.
+     */
+    public static function pastExpenseDate(DateTimeImmutable $expenseDate, DateTimeImmutable $today): DateTimeImmutable
+    {
         if ($expenseDate->format('Y-m-d') > $today->format('Y-m-d')) {
             throw ValidationFailed::forField('expenseDate', 'The date cannot be in the future.');
         }
 
-        return new self($amount->minor, $amount->currency->code, $expenseDate, $vendorId, $categoryId);
+        return $expenseDate;
     }
 
     public function isComplete(): bool

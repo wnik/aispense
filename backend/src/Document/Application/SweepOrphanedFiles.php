@@ -14,7 +14,8 @@ use Psr\Log\LoggerInterface;
 /**
  * Removes files no document refers to (left by a failed upload or delete) and unfinished writes.
  * Only files older than an hour are touched, so an upload in progress is never swept; each run
- * looks at a bounded number of files per month and can simply be run again.
+ * looks at a bounded number of files per month, continuing where the previous run stopped, so
+ * successive runs reach every file of a month however many it holds.
  */
 final readonly class SweepOrphanedFiles
 {
@@ -40,7 +41,7 @@ final readonly class SweepOrphanedFiles
         $before = $this->clock->now()->modify(self::MIN_AGE);
         $result = ['checked' => 0, 'orphans' => 0, 'unfinished' => 0];
         foreach ($months as $month) {
-            $keys = $this->storage->keysChangedBefore($month, $before, $limit);
+            $keys = $this->storage->nextKeysChangedBefore($month, $before, $limit);
             $existing = array_flip($this->documents->existingIds(array_map(StoredFile::documentIdOf(...), $keys)));
             foreach ($keys as $key) {
                 if (!isset($existing[StoredFile::documentIdOf($key)])) {

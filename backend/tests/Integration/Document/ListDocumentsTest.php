@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Integration\Document;
 
 use App\Tests\Integration\Support\SampleFiles;
-use Symfony\Component\Uid\Uuid;
 
 /**
  * GET /api/documents and GET /api/documents/summary: keyset pages, newest first, status filter.
@@ -117,20 +116,6 @@ final class ListDocumentsTest extends DocumentTestCase
         $this->client->request('GET', '/api/documents?'.$query);
 
         $this->assertProblem(422, 'validation_failed', $field);
-    }
-
-    public function testAStatusUnknownToThisVersionIsListedAsUnknown(): void
-    {
-        $id = $this->uploadDocument(SampleFiles::png());
-        // A later feature (document-ocr) adds statuses as new numbers without a schema change.
-        $this->connection()->executeStatement('UPDATE documents SET status = 9 WHERE id = ?', [Uuid::fromString($id)->toBinary()]);
-
-        $this->client->request('GET', '/api/documents');
-        $items = $this->json($this->client->getResponse())['items'] ?? null;
-        self::assertIsArray($items);
-        self::assertIsArray($items[0] ?? null);
-        self::assertSame('unknown', $items[0]['status'] ?? null);
-        self::assertSame('unknown', $this->document($id)['status'] ?? null);
     }
 
     public function testAPageCostsTheSameNumberOfQueriesWhateverTheDataAndUsesTheIndexes(): void

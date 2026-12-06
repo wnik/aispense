@@ -8,13 +8,35 @@ status: DONE
 
 ## Summary
 
+### Fix iteration 1 (be-review FAIL)
+
+This iteration fixes every high finding of `code-review-be.md`, its medium finding and three of its five low findings:
+
+- **[high] Orphan sweep stalled after the first 500 files of a month.** The storage port now has `nextKeysChangedBefore()`: it returns the next `limit` keys **in name order after the previous run's last key** and wraps round at the end of the folder. The position is kept in a `.sweep-position` file in the month folder, so it is shared by every replica. `SweepWindow` keeps only `limit` names in memory, using two bounded max-heaps (names after the position, and names from the start for the wrap-round), however many files the folder holds. A run still checks at most 500 files and makes one `IN` query, and successive runs reach every file. New test: `SweepOrphanedFilesTest::testSuccessiveRunsReachAnOrphanBeyondTheLimit` (limit 2, three referenced files plus an orphan that sorts last: run 1 keeps it, run 2 removes it, run 3 wraps round).
+- **[high] `Document::completeDetails()` accepted partial details.** It now throws `ValidationFailed` (`details`) unless all five details are set, then sets the details and the status `complete`. No sequence of domain calls can leave a complete document without its required fields.
+- **[high] Table write in `ListDocumentsTest`.** I removed `testAStatusUnknownToThisVersionIsListedAsUnknown`, which ran `UPDATE documents SET status = 9`. As the reviewer recommended, the new architecture test `tests/Architecture/DocumentStatusStorageTest` proves forward compatibility structurally, without running domain logic:
+  - the status is an int-backed enum with values 1 and 2
+  - `Document::$status` is a plain `int`, so any stored number hydrates
+  - `DocumentStatus::codeOf()` is `tryFrom(...)?->code() ?? UNKNOWN_CODE`
+  - no file in `src/` maps a stored status with the strict `DocumentStatus::from()` or `tryFrom()`
+
+  **Note for the matrix:** FR-13 lists "a document stored with an unknown status number is returned by the list as a string without error" as `integration`. Without a table write, a client cannot create that state. It is now covered by the architecture test above, and the e2e row NFR-38 (frontend) is unchanged.
+- **[medium] `symfony/filesystem`.** I removed it from `require` with `composer remove`. `symfony/filesystem` and `symfony/polyfill-mbstring` were then pinned back to their previous versions, so only the lock's content hash changed. `LocalFileStorage` now uses native `mkdir`, `rename` and `unlink`, with failures raised as `RuntimeException`. The package stays installed as a dependency of `symfony/framework-bundle`, and only the test support code uses it.
+- **[low] Fixed:**
+  - `DraftStore` closes the upload stream in a `finally`.
+  - The future-date rule (`ExpenseDetails::pastExpenseDate()`, still the one domain rule that `complete()` also uses) now runs inside the violation collector, so a future date is reported together with the other violations. New test: `CompleteDocumentDetailsTest::testAFutureDateIsReportedTogetherWithTheOtherViolations`.
+  - The `fileinfo` statement below is corrected: the content type is decided by magic bytes (`MediaType::fromSignature`).
+- **[low] Not changed:** the migration docblock comment and `DATETIME` versus `DATETIME(6)`. `Version20261206164545` is already committed (`d7f8fe5`), and committed migrations are never edited. Both findings are harmless: the comment does not affect behaviour, and ordering uses the UUID v7 id.
+
+### Original implementation
+
 The backend of `document-upload` lives in a new bounded context `Document` (`backend/src/Document/`). It has `Domain/`, `Application/`, `Infrastructure/` and `Contract/` layers and is registered in `deptrac.contexts.yaml`. The owner comes from the new `Identity/Contract/CurrentUser` port, so the context never reads Identity's infrastructure.
 
 ### Endpoints (all under `/api` and in the generated OpenAPI 3.1 spec; every one needs the `__Host-jwt` cookie)
 
 | Method and path | Purpose |
 |---|---|
-| `POST /api/documents` | Multipart upload of one file (JPEG/PNG/PDF, at most 10 MB, type detected from content by `fileinfo`) with an optional `kind` and a required `Idempotency-Key`. Creates a `details_missing` draft (201). A retry with the same key and file returns the same document (200). The same key with another file is 409. |
+| `POST /api/documents` | Multipart upload of one file (JPEG/PNG/PDF, at most 10 MB, type detected from the content's magic bytes by `MediaType::fromSignature`) with an optional `kind` and a required `Idempotency-Key`. Creates a `details_missing` draft (201). A retry with the same key and file returns the same document (200). The same key with another file is 409. |
 | `GET /api/documents` | Keyset-paginated list, newest first (`ORDER BY id DESC`), with an opaque cursor, `limit` (default and maximum) and `status=details_missing` filter. No `OFFSET`. |
 | `GET /api/documents/summary` | Count of the caller's drafts, using index `(owner_id, status, id)`. |
 | `GET /api/documents/{id}` | One document with optional data, vendor, category with parent, items and VAT lines. |
@@ -57,8 +79,7 @@ Another user's document, vendor or category gets the same 404 as an unknown id. 
 - New runtime dependencies (`require`):
   - `symfony/uid` for UUID v7 ids
   - `symfony/rate-limiter` for per-user and per-IP limits
-  - `symfony/filesystem` for the storage adapter
-  - `fileinfo` (a bundled extension, loaded in both images) for content-type detection
+  - (`symfony/filesystem`, added at first, was removed in fix iteration 1. The storage adapter uses native functions. The content type comes from magic bytes, not from `fileinfo`.)
 - Rate limiters (`framework.yaml`, stored in pool `cache.rate_limiter` on Doctrine DBAL):
   - `document_upload_user`: token bucket 200, 120/min
   - `document_upload_ip`: token bucket 1000, 600/min
@@ -78,11 +99,30 @@ Another user's document, vendor or category gets the same 404 as an unknown id. 
 
 ## Changed files
 
+Fix iteration 1:
+
+- `backend/src/Document/Domain/Document/Document.php`: `completeDetails()` rejects incomplete details (domain invariant "complete ⇔ five details set").
+- `backend/src/Document/Domain/Document/ExpenseDetails.php`: the future-date rule extracted to `pastExpenseDate()` (one implementation, used by `complete()` and by the input validation).
+- `backend/src/Document/Application/DetailsInput.php`: checks the future date inside the violation collector.
+- `backend/src/Document/Application/DraftStore.php`: closes the upload stream after `put` (`finally`).
+- `backend/src/Document/Domain/File/FileStorage.php`: port method `keysChangedBefore()` → `nextKeysChangedBefore()`, which continues after the previous call and wraps round.
+- `backend/src/Document/Application/SweepOrphanedFiles.php`: uses `nextKeysChangedBefore()`; docblock updated.
+- `backend/src/Document/Infrastructure/Storage/LocalFileStorage.php`: native file functions instead of `symfony/filesystem`; resumable key listing with a `.sweep-position` marker per month folder; `.part` removal bounded by the limit.
+- `backend/src/Document/Infrastructure/Storage/SweepWindow.php` (new): the next `limit` names after a position in name order, with wrap-round and bounded memory.
+- `backend/composer.json`, `backend/composer.lock`: `symfony/filesystem` removed from `require` (lock: content hash only).
+- `backend/tests/Integration/Document/SweepOrphanedFilesTest.php`: new `testSuccessiveRunsReachAnOrphanBeyondTheLimit`.
+- `backend/tests/Integration/Document/ListDocumentsTest.php`: removed the test that wrote to `documents`.
+- `backend/tests/Architecture/DocumentStatusStorageTest.php` (new): the structural proof that an unknown stored status number loads and maps to `unknown`.
+- `backend/tests/Integration/Document/CompleteDocumentDetailsTest.php`: new `testAFutureDateIsReportedTogetherWithTheOtherViolations`.
+- `smoke/prod-smoke.sh`, `docker-compose.e2e.yml`: unchanged (no endpoint changed).
+
+Original implementation:
+
 Configuration, images and checks outside the code:
 
 - `backend/Dockerfile`: copies `docker/php/zz-uploads.ini` into the dev and prod stages. Prod creates `/app/var/documents` owned by `www-data`.
 - `backend/docker/php/zz-uploads.ini`: upload limits (10 MB file, 11 MB post, 2 files), `display_errors=Off`, `log_errors=On`.
-- `backend/composer.json`, `backend/composer.lock`: add `symfony/uid`, `symfony/rate-limiter`, `symfony/filesystem` to `require`.
+- `backend/composer.json`, `backend/composer.lock`: add `symfony/uid` and `symfony/rate-limiter` to `require` (`symfony/filesystem` was removed again in fix iteration 1).
 - `backend/config/packages/doctrine.yaml`: types `uuid_binary` and `tinyint`, and the `Document` XML mapping.
 - `backend/config/packages/framework.yaml`: rate-limiter cache pool on DBAL and four limiters.
 - `backend/config/routes.yaml`: 14 new API routes (summary before `{id}`, `id` requirement).
@@ -169,7 +209,30 @@ Tests:
 
 ## Tests
 
-Command: `docker compose run --rm -T backend composer qa` (which ends with `composer test`), run on 2026-12-06 after the last code change.
+**Fix iteration 1.** Command: `docker compose run --rm backend composer qa` (which ends with `composer test`), run on 2026-12-06 after the last code change.
+
+```
+PHPUnit 12.5.47 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.5.13
+Configuration: /app/phpunit.xml.dist
+...............................................................  63 / 242 ( 26%)
+............................................................... 126 / 242 ( 52%)
+............................................................... 189 / 242 ( 78%)
+.....................................................           242 / 242 (100%)
+Time: 00:08.469, Memory: 74.50 MB
+OK (242 tests, 6683 assertions)
+```
+
+Result: **242 passed, 0 failed**, 0 skipped. Compared with iteration 0, there are 4 new tests and 1 removed one:
+
+- `SweepOrphanedFilesTest::testSuccessiveRunsReachAnOrphanBeyondTheLimit`
+- `CompleteDocumentDetailsTest::testAFutureDateIsReportedTogetherWithTheOtherViolations`
+- `DocumentStatusStorageTest` (3 architecture tests)
+- removed: `ListDocumentsTest::testAStatusUnknownToThisVersionIsListedAsUnknown`
+
+The `smoke/prod-smoke.sh` and the timing runs were not repeated, because no endpoint or query changed.
+
+**Iteration 0** (kept for the record). Command: `docker compose run --rm -T backend composer qa` (which ends with `composer test`), run on 2026-12-06 after the last code change.
 
 ```
 PHPUnit 12.5.47 by Sebastian Bergmann and contributors.
@@ -210,18 +273,20 @@ Command runs recorded for the plan:
 
 ## Static analysis
 
-Command: `docker compose run --rm -T backend composer qa` (exit 0).
+Command: `docker compose run --rm backend composer qa` (exit 0), fix iteration 1, after the last code change.
 
 | Tool | Result | Errors |
 |---|---|---|
-| PSR-4 check (`composer dump-autoload --strict-psr`) | "Generated optimized autoload files containing 7525 classes", no PSR-4 warnings | 0 |
-| PHP-CS-Fixer (PSR-12, PER-CS, Symfony) | "Found 0 of 191 files that can be fixed" | 0 |
+| PSR-4 check (`composer dump-autoload --strict-psr`) | "Generated optimized autoload files containing 7527 classes", no PSR-4 warnings | 0 |
+| PHP-CS-Fixer (PSR-12, PER-CS, Symfony) | "Found 0 of 193 files that can be fixed" | 0 |
 | PHPStan (level max, strict, Symfony, Doctrine, PHPUnit) | "[OK] No errors" | 0 |
 | PHPMD | passed, no output | 0 |
-| Deptrac layers (`deptrac.yaml`) | Violations 0, Skipped 0, Uncovered 0, Allowed 947, Warnings 0, Errors 0 | 0 |
-| Deptrac contexts (`deptrac.contexts.yaml`) | Violations 0, Skipped 0, Uncovered 643, Allowed 174, Warnings 0, Errors 0 | 0 |
+| Deptrac layers (`deptrac.yaml`) | Violations 0, Skipped 0, Uncovered 0, Allowed 946, Warnings 0, Errors 0 | 0 |
+| Deptrac contexts (`deptrac.contexts.yaml`) | Violations 0, Skipped 0, Uncovered 641, Allowed 175, Warnings 0, Errors 0 | 0 |
 | phpcpd | "No code clones found." | 0 |
-| PHPUnit | OK (238 tests, 6350 assertions) | 0 |
+| PHPUnit | OK (242 tests, 6683 assertions) | 0 |
+
+The only addition to `tests/Architecture/` is the new `DocumentStatusStorageTest`. The existing architecture tests are unchanged.
 
 There are no approved exceptions and no suppressions (`@phpstan-ignore`, baseline, `@SuppressWarnings`). No tool configuration was changed. The only change to `deptrac.contexts.yaml` is registering the `Document` context.
 
@@ -231,7 +296,7 @@ Test files are in `backend/tests/Integration/Document/` unless a path is given.
 
 | Task | Tests / evidence |
 |---|---|
-| T-1 Domain core | `CompleteDocumentDetailsTest::testTheAmountFollowsTheMinorDigitsOfTheCurrency` (JPY 0, PLN/EUR 2, KWD/BHD 3, `12.5` → `12.50`, large amount exact), `testInvalidDetailsAreRefusedAndTheDocumentStaysADraft`, `testTheExpenseDateIsNotInTheFutureOfTheBusinessTimeZone`, `testAStatusSentByTheClientIsIgnored`; `UploadDocumentTest::testTheFileAndTheIdempotencyKeyAreRequiredAndTheKindMustBeKnown`; `tests/Architecture/` (layers, no framework in Domain); Deptrac contexts |
+| T-1 Domain core | `CompleteDocumentDetailsTest::testTheAmountFollowsTheMinorDigitsOfTheCurrency` (JPY 0, PLN/EUR 2, KWD/BHD 3, `12.5` → `12.50`, large amount exact), `testInvalidDetailsAreRefusedAndTheDocumentStaysADraft`, `testTheExpenseDateIsNotInTheFutureOfTheBusinessTimeZone`, `testAStatusSentByTheClientIsIgnored`, `testAFutureDateIsReportedTogetherWithTheOtherViolations`; `UploadDocumentTest::testTheFileAndTheIdempotencyKeyAreRequiredAndTheKindMustBeKnown`. `Document::completeDetails()` refuses partial details. A client cannot reach this path, because the input is validated first, so it is enforced in the domain and is not observable over HTTP; `tests/Architecture/` (layers, no framework in Domain); Deptrac contexts |
 | T-2 Other concepts | `VendorsTest::testAVendorIsCreatedWithANormalisedNip`, `testAWrongNipCheckDigitIsRefused`, `testInvalidVendorsAreRefused`; `UpdateDocumentTest::testTheBuyerTaxIdIsNormalisedAndChecked`, `testInvalidChangesAreRefusedAndNothingChanges` (period order, bounds); `DocumentLinesTest::testInvalidItemsAreRefused`, `testInvalidVatLinesAreRefused`, `testTheNumberOfLinesIsBounded` |
 | T-3 Persistence | `tests/Integration/Shared/DatabaseSchemaTest` (mapping = migrations); migration up/down/up command run (Tests); index names in `Version20261206164545` |
 | T-4 Storage | `UploadDocumentTest::testClientFileNamesNeverChooseTheStoragePath`, `testAnUploadedFileBecomesADraftAndIsStoredByteForByte`; `ApiTestCase` uses its own documents folder; `UploadSafetyTest::testAStorageFailureIsAStructuredErrorAndLeavesNoDocument` |
@@ -246,7 +311,7 @@ Test files are in `backend/tests/Integration/Document/` unless a path is given.
 | T-13 Optional data | `UpdateDocumentTest::testEveryOptionalGroupRoundTrips`, `testNullClearsAFieldAndAbsentFieldsStay`, `testANestedObjectReplacesTheWholeGroup`, `testTheBuyerTaxIdIsNormalisedAndChecked`, `testInvalidChangesAreRefusedAndNothingChanges`, `testABodyThatIsNotAJsonObjectIsRefused`, `testABodyLargerThanTheLimitIsRefused` |
 | T-14 Items and VAT lines | `DocumentLinesTest::testLinesNeedTheDocumentCurrencyFirst`, `testItemsAndVatLinesAreStoredAsPrinted`, `testReplacingTheLinesReordersAndRemovesItems`, `testInvalidItemsAreRefused`, `testInvalidVatLinesAreRefused`, `testTheNumberOfLinesIsBounded`, `testExactly200ItemsAreAccepted` (constant write and read query count), `testAnItemCategoryOfAnotherUserIsNotFound`; `ReplaceDocumentLines` is an application use case not tied to HTTP (FR-33) |
 | T-15 View and download | `DocumentFileTest::testAnImageIsHandedToNginxInlineWithProtectiveHeaders`, `testAPdfCanBeDownloadedAsAnAttachment`, `testAFileNameCannotInjectHeaders`, `testAnUnknownDispositionIsRefused`; `AccessControlTest` (401, 404) |
-| T-16 Delete | `DeleteDocumentTest::testADocumentIsDeletedWithItsLinesAndFile`, `testDeletingAgainIsNotFound`, `testOtherDocumentsStay`; `SweepOrphanedFilesTest::testOldOrphansAndUnfinishedUploadsAreRemovedAndReferencedFilesKept`, `testAMonthCanBeChosenAndAMalformedOneIsRefused` |
+| T-16 Delete | `DeleteDocumentTest::testADocumentIsDeletedWithItsLinesAndFile`, `testDeletingAgainIsNotFound`, `testOtherDocumentsStay`; `SweepOrphanedFilesTest::testOldOrphansAndUnfinishedUploadsAreRemovedAndReferencedFilesKept`, `testSuccessiveRunsReachAnOrphanBeyondTheLimit`, `testAMonthCanBeChosenAndAMalformedOneIsRefused` |
 | T-17 CSRF | `AccessControlTest::testCrossSiteWritesAreRefused` (cross-site markers on upload, PATCH, PUT, DELETE, POST), `testSameOriginRequestsAreAccepted` |
 | T-18 Expense contract | `ExpenseQueryTest::testOnlyCompleteDocumentsOfTheOwnerAreExpensesNewestFirst`, `testATopLevelCategoryIncludesItsSubcategories`, `testItemsCountUnderTheirEffectiveCategory`, `testTheRemainderOfATotalIsNeverNegative`, `testACategoryTheOwnerCannotSeeIsAnEmptyScope`; Deptrac contexts (no other context reads Document) |
 | T-19 Rate limits | `UploadSafetyTest::testUploadsAreLimitedPerUser` (100-upload burst passes, 429 + `Retry-After`, another user unaffected); `DocumentFileTest::testTooManyFileRequestsAreLimitedPerUser`; `CategoriesTest::testCreatingCategoriesIsRateLimited` (the vendor and category limiter) |
@@ -255,7 +320,7 @@ Test files are in `backend/tests/Integration/Document/` unless a path is given.
 | T-22 Logging without PII | `UploadSafetyTest::testTheLogsHoldIdsButNoPersonalData` (`RecordingLogger` over uploads, retries, update, vendor, category, delete, failures) |
 | T-23 Scale proof | `ListDocumentsTest::testAPageCostsTheSameNumberOfQueriesWhateverTheDataAndUsesTheIndexes`, `testTheDraftCountUsesTheStatusIndex`; `VendorsTest::testTheSearchUsesTheNameIndexWithAConstantQueryCount`; `CategoriesTest::testTheListCostsTheSameQueriesWithManyOwnCategories`; `ExpenseQueryTest` (constant query count, `EXPLAIN`); timing run with 10 000 documents (Tests) |
 | T-24 Smoke | `smoke/prod-smoke.sh` extended. Not run: it needs the FE nginx `/_documents/` location (T-27), so the verifier runs it after the FE stage. |
-| T-25 OCR readiness | `ListDocumentsTest::testAStatusUnknownToThisVersionIsListedAsUnknown`; statuses as an int-backed `TINYINT UNSIGNED` enum; `CompleteDocumentDetails` and `ReplaceDocumentLines` are application use cases; no Messenger, queue or OCR dependency in `composer.json` or the images |
+| T-25 OCR readiness | `tests/Architecture/DocumentStatusStorageTest` (int-backed enum with values 1 and 2, raw `int` on the aggregate, tolerant `codeOf()` fallback to `unknown`, no strict mapping of stored statuses in `src/`); statuses as an int-backed `TINYINT UNSIGNED` enum; `CompleteDocumentDetails` and `ReplaceDocumentLines` are application use cases; no Messenger, queue or OCR dependency in `composer.json` or the images |
 | T-26 Quality | `composer qa` green (Static analysis); `tests/Architecture/TestStrategyTest` (no test doubles); `tests/Architecture/` and Deptrac; e2e healthcheck unchanged |
 | T-41 Seeded taxonomy | `CategoriesTest::testTheSeededSystemTaxonomyHasTwoLevels` (56 = 18 + 38, parents, unique sibling names, same for every user, not changeable); migration up/down/up with a document and an item referencing seeded categories (Tests) |
 | T-42 Item amounts and unit | `DocumentLinesTest::testTheBoundIsQuantityTimesUnitPriceRoundedHalfUp` (`0.333` half up, `0.001`, discount equal to the product with total 0), `testItemsAndVatLinesAreStoredAsPrinted` (line total stored as sent, unit strings), `testInvalidItemsAreRefused` (negative or too-large discount and line total, unknown unit) |

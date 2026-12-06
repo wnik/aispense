@@ -34,7 +34,12 @@ final readonly class DraftStore
     public function store(DocumentUpload $upload, FileContent $content, IncomingFile $incoming, DateTimeImmutable $now): ?Document
     {
         $file = $this->accept($upload, $now, $incoming);
-        $this->storage->put($file->storageKey, $content->stream());
+        $stream = $content->stream();
+        try {
+            $this->storage->put($file->storageKey, $stream);
+        } finally {
+            fclose($stream);
+        }
         $document = Document::upload($upload, $file, $now);
         try {
             $added = $this->documents->add($document);

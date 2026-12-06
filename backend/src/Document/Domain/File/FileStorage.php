@@ -23,12 +23,13 @@ interface FileStorage
     public function exists(string $storageKey): bool;
 
     /**
-     * Up to $limit keys of the complete files stored in the month of $month and last changed
-     * before $before.
+     * The next $limit keys, in key order, of the complete files stored in the month of $month and
+     * last changed before $before. Each call continues after the last key the previous call for
+     * that month returned and wraps round at the end, so repeated calls reach every file.
      *
      * @return list<string>
      */
-    public function keysChangedBefore(DateTimeImmutable $month, DateTimeImmutable $before, int $limit): array;
+    public function nextKeysChangedBefore(DateTimeImmutable $month, DateTimeImmutable $before, int $limit): array;
 
     /**
      * Removes up to $limit unfinished writes in the month of $month left since before $before;
