@@ -164,6 +164,7 @@ Each run stops with an exit code:
 |---|---|
 | `--auto` | Do not stop for the architecture approval |
 | `--revise "<changes>"` | With `--resume` at the approval: send the architecture back to the architect with these changes; it stops for approval again |
+| `--revise "<changes>" --from <stage>` | With `--resume` at any point before the feature is done: change the requirements or the design and restart at `research`, `plan`, `matrix` or `architecture`; every later stage reruns and it stops for approval again |
 | `--commit` | Commit each approved stage on `feature/<feature>` |
 | `--max-cost <usd>` | Stop when the total cost reaches this amount |
 | `--model <id>` / `AISPENSE_MODEL` | Overrides the `model:` of every agent (by default each agent uses the model in its frontmatter) |
