@@ -258,3 +258,12 @@
 {"ts":"2026-12-06T17:47:16.122Z","event":"session-start","stage":"be","sessionId":"d05dd868-9595-4acb-8583-6eaf937652d6"}
 {"ts":"2026-12-06T17:49:39.563Z","event":"session-end","stage":"be","sessionId":"d05dd868-9595-4acb-8583-6eaf937652d6","endedBy":"completed","percent":38,"costUsd":0.9524408999999999}
 {"ts":"2026-12-06T17:49:39.567Z","event":"stage-finished","stage":"be","status":"DONE"}
+{"ts":"2026-12-06T17:49:39.724Z","event":"committed","stage":"be"}
+{"ts":"2026-12-06T17:49:39.726Z","event":"session-begin","stage":"be-review","agent":"code-reviewer-be","iteration":0}
+{"ts":"2026-12-06T17:49:39.949Z","event":"session-start","stage":"be-review","sessionId":"abec0fcf-f0c5-4e06-9ee6-12082ab04347"}
+{"ts":"2026-12-06T17:50:35.439Z","event":"handoff-requested","stage":"be-review","percent":50,"handoffPath":"docs/features/document-upload/handoffs/HANDOFF-document-upload-code-reviewer-be-01.md"}
+{"ts":"2026-12-06T17:51:13.691Z","event":"session-end","stage":"be-review","sessionId":"abec0fcf-f0c5-4e06-9ee6-12082ab04347","endedBy":"handoff","percent":54,"costUsd":1.2934644999999998}
+{"ts":"2026-12-06T17:51:13.692Z","event":"session-begin","stage":"be-review","agent":"code-reviewer-be","handoffIn":"docs/features/document-upload/handoffs/HANDOFF-document-upload-code-reviewer-be-01.md","iteration":0}
+{"ts":"2026-12-06T17:51:13.918Z","event":"session-start","stage":"be-review","sessionId":"4391d6ef-3374-4b6b-9f90-f1ed7bf52e53"}
+{"ts":"2026-12-06T17:52:53.841Z","event":"session-end","stage":"be-review","sessionId":"4391d6ef-3374-4b6b-9f90-f1ed7bf52e53","endedBy":"completed","percent":37,"costUsd":0.9098862999999999}
+{"ts":"2026-12-06T17:52:53.843Z","event":"stage-finished","stage":"be-review","status":"FAIL","findings":{"critical":0,"high":3,"medium":1,"low":5},"responsible":"be"}
