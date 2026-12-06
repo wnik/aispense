@@ -7,201 +7,333 @@ open_questions: 0
 
 # Research: document-upload
 
-Revised on 2026-12-06 after the human reviewer changed the requirements: bulk upload in the
-background, documents that start as drafts ("details missing"), and idempotent upload requests.
+Revised on 2026-12-06 after the human reviewer's changes: bulk background upload with drafts and
+idempotent requests; a status field with room for `document-ocr`; schema decisions (UUID v7,
+int-backed enums, money in minor units); line items and a categories table; the data real Polish
+receipts, invoices and bills carry (vendors, buyer, dates, VAT breakdown, payment method); and
+design for scale (shared host folder, streaming, `X-Accel-Redirect`, keyset pagination, capacity
+NFRs).
 
 ## Goal
 
 A signed-in user selects many receipts, invoices and bills at once (at least 100 in one
 selection, by file picker or drag and drop). The files upload in the background, a few at a time,
-while the user keeps using and navigating the app, and a progress panel shows each file. Every
-uploaded file becomes a stored document in the state "details missing" (a draft) with only its
-kind (receipt, invoice or bill; default receipt; changeable later). The user completes the
-expense details later (amount, currency, date, vendor, category) from the new Documents page,
-which lists the user's documents newest first with pagination, can filter the documents that
-still need details and shows how many there are. The user can also view or download the file,
-change the kind, edit the details and delete a document with its file. Each user sees and changes
-only their own documents. Only documents with complete details are expenses for the later
-`expense-insights` feature, which is not part of this run. AI and OCR extraction are out of scope.
+while the user keeps using the app, and a progress panel shows each file. Every uploaded file
+becomes a stored document in the status "details missing" (a draft) with only its kind (receipt,
+invoice or bill; default receipt; changeable later). The user completes the expense details later
+from the new Documents page (total amount, currency, expense date, vendor, category), and may add
+optional data that real documents carry: document number, other dates, place of purchase, buyer,
+payment method, VAT breakdown and line items. The page lists the user's documents newest first
+with keyset pagination, filters the drafts and shows how many there are. The user can view or
+download the file, edit the document and delete it with its file. Each user sees only their own
+documents and categories. Only complete documents are expenses for the later `expense-insights`
+feature. The document is designed so that the next feature, `document-ocr` (a Messenger queue and
+a worker with a local vision model that fills empty fields and items as suggestions), only adds to
+it. No OCR, queue or worker is built in this run. The design must serve 100 000 users, 1 000
+API requests/s at peak and millions of documents.
+
+## Domain model
+
+Sources: general knowledge of Polish practice (paragon fiskalny from a cash register, faktura VAT
+under the VAT Act, utility and telecom bills) and the human reviewer's decisions of 2026-12-06. It
+is not from repository code (the repository has no document code yet).
+
+### Real-world documents
+
+- **Receipt (paragon fiskalny, also non-fiscal till slips and card terminal slips)**: seller name
+  and often NIP; the point-of-sale address, which often differs from the seller's registered
+  address (a chain's shop versus its company); a receipt number and a date and time of sale;
+  line items (name, quantity, unit price, line total, each with a VAT rate letter A/B/C/D/E);
+  a VAT summary per rate; a total ("SUMA PLN"); a payment method (cash, card); a cash register
+  unique number and, for e-receipts, a fiscal sign. The buyer is usually absent; a receipt with
+  the buyer's NIP (paragon z NIP) exists but an invoice replaces it.
+- **VAT invoice (faktura VAT)**: a number (for example `FV/2026/12/0123`); the issue date, the
+  sale or delivery date (data sprzedaży) and the payment due date; the seller (name, NIP,
+  registered address); the buyer (name, NIP, address); line items with unit, quantity, net unit
+  price, net value, VAT rate, VAT amount and gross value; a VAT breakdown per rate; the total
+  gross; the payment method and bank account; and a currency (foreign-currency invoices exist and
+  carry an exchange rate, see the questions). Variants: proforma, correction invoice (faktura
+  korygująca, with negative amounts), simplified invoice, and an invoice issued from a receipt.
+- **Bill (rachunek, for example electricity, gas, water, telecom, rent)**: a document number; the
+  issuer (the utility, with a NIP and a registered address); the customer (name, address, a
+  customer or contract number); a billing period from-to; the issue date and the payment due date;
+  consumption and charges as line items (fixed fee, energy by kWh, VAT); the amount due and
+  sometimes the previous balance or an overpayment; the payment by transfer to a bank account with
+  a transfer title.
+
+### Entities and their data
+
+- **Document** (aggregate root): `id` (UUID v7, `BINARY(16)`, generated in the domain); owner;
+  `kind` (receipt=1, invoice=2, bill=3); `status` (details_missing=1, complete=2; `document-ocr`
+  will add for example reading=3 and to_review=4, and the column stays a `TINYINT UNSIGNED`);
+  the stored file (a server-generated storage key, size in bytes, detected content type);
+  the optional display name of the file as uploaded (personal data, never a path, never logged);
+  the idempotency key; created and updated times. Required for "complete": total amount, currency,
+  expense date, vendor, category. Optional: document number; issue date, sale date, payment due
+  date, billing period from and to; payment method (cash=1, card=2, transfer=3, other=4,
+  `TINYINT UNSIGNED`); place of purchase (street, postal code, city, country); buyer name, tax id
+  and address.
+- **Money**: a value object of a minor-unit integer (`BIGINT amount_minor`) and an ISO 4217
+  currency; the fraction digits come from the currency (JPY 0, PLN and EUR 2, KWD and BHD 3). The
+  amount is greater than 0 and has at most that many fraction digits. The API sends and receives
+  a decimal string with the currency's digits. No float anywhere. (A correction invoice has a
+  negative total; see the questions.)
+- **Vendor** (the seller; per user): `id` (UUID v7), owner, name, optional tax id (Polish NIP,
+  10 digits, checksum `weights 6,5,7,2,3,4,5,6,7` modulo 11; unique per owner when present),
+  optional registered address. Deduplicated by tax id, otherwise by name within the owner. The
+  document references its vendor, so a later chart can sum spending per seller. The "vendor name"
+  of the task becomes: a vendor chosen or created from the details form.
+- **Category**: `categories` table with `id`, `owner_id` (NULL for system categories), `name`,
+  unique per owner. The migration seeds the nine system categories. A user sees the system plus
+  their own, and adds their own from the details form; system categories are immutable; renaming
+  and deleting own ones are out of scope. Another user's category is "not found". Id type: UUID
+  v7 `BINARY(16)` by the convention, or a small integer if the architect justifies it for a seeded
+  dictionary (the nine are seeded and shared, so fixed ids make the seed reversible and
+  readable).
+- **Document item** (a line, `document_items`): `id` (UUID v7), `document_id`, `position`,
+  `description` (1-200 characters), `quantity_milli` (`BIGINT`, quantity in thousandths, greater
+  than 0), unit price and line total in the document currency's minor units (`BIGINT`), optional
+  category (the document's category applies when empty). Items are optional and are added by the
+  user now and by `document-ocr` later. The document total stays authoritative; the UI shows the
+  difference between the items' sum and the total and does not block. Charts later sum the items
+  by category and attribute the rest (total minus items) to the document's category. Real lines
+  also carry a unit of measure and a VAT rate; see the questions.
+- **VAT line** (`document_vat_lines`): per document and per tax rate, net, VAT and gross amounts
+  in minor units. The rate is data, stored as a code or a basis-point integer (23%, 8%, 5%, 0%,
+  exempt "zw", not subject "np"), not hard-coded logic. The totals stay authoritative; the
+  breakdown is informational and is not forced to add up.
+- **Buyer**: stored as three optional columns group on the document (name, tax id, address), not
+  as an entity, because it is the user or the user's company and is only recorded for invoices.
+
+### Lifecycle
+
+`details_missing` (set by the upload) to `complete` (when the five required details are saved
+valid together; derived by the domain, never sent by the client). `document-ocr` will add states
+before and between these two without a schema change. Clearing the details to return to a draft is
+not required.
+
+### Coverage of parts the task does not state
+
+| Domain part | Decision |
+|---|---|
+| Line items | In scope (FR-31 to FR-34). |
+| Categories as a table, own categories | In scope (FR-14, FR-35). |
+| Vendors as an entity with NIP | In scope (FR-36, FR-37). |
+| Place of purchase, document number, extra dates, payment method, buyer, VAT breakdown | In scope as optional data (FR-38 to FR-42). |
+| Time of day of the sale (receipts carry it) | Out of scope: the expense date is a date; the time adds no use for the reports. |
+| Fiscal data (cash register number, fiscal sign, KSeF number) | Out of scope: not needed for expense reports; they can be added later as columns. |
+| Customer or contract number, bank account, consumption units of a bill | Out of scope: no feature uses them; the file keeps them. |
+| Unit of measure and VAT rate per line item | Question Q-2 (default: out of scope). |
+| Foreign currency, exchange rate, amount in PLN | Question Q-3. |
+| Correction invoices and negative amounts | Question Q-4. |
+| Proforma invoice, simplified invoice, other kinds | Question Q-5. |
+| Tax identifiers other than NIP (EU VAT numbers) | Question Q-6. |
+| Paid or unpaid state of an invoice or bill | Out of scope: payment tracking is another feature; the due date is recorded. |
+| Multiple files for one document (a multi-page scan) | Out of scope: one file per document, as the task states. |
+| Duplicate detection by file content | Out of scope: the idempotency key covers a retry only (see Interpretations). |
 
 ## Functional requirements
 
 Upload (one file per request; a bulk upload is many requests):
 
-- FR-1: Upload one document file (JPEG, PNG or PDF) with its kind, creating one stored document owned by the signed-in user in the state "details missing"; no expense details are sent with the upload — P0 — BE+FE
+- FR-1: Upload one document file (JPEG, PNG or PDF) with its kind, creating one stored document owned by the signed-in user with the status "details missing"; no expense details are sent with the upload — P0 — BE+FE
 - FR-2: Reject a file larger than 10 MB with a structured error and a message the user can understand — P0 — BE+FE
 - FR-3: Accept a file only if its content is JPEG, PNG or PDF; the file name and the client-declared type do not decide — P0 — BE
-- FR-4: Record the document kind, one of receipt, invoice or bill, defaulting to receipt when none is sent — P0 — BE+FE
+- FR-4: Record the document kind (receipt, invoice or bill), defaulting to receipt when none is sent — P0 — BE+FE
 - FR-5: The user can select many files at once, at least 100 in one selection, by file picker and by drag and drop — P0 — FE
-- FR-6: Each selected file is checked on its own against the same limits (type, 10 MB); an invalid file is reported individually, with its name and the reason, and does not stop or remove the valid files of the selection — P0 — BE+FE
-- FR-7: Uploads run in the background with limited concurrency (a few files at a time); the user never has to wait on the page that started them — P0 — FE
+- FR-6: Each selected file is checked on its own against the same limits (type, 10 MB); an invalid file is reported individually with its name and the reason, and does not stop or remove the valid files — P0 — BE+FE
+- FR-7: Uploads run in the background with limited concurrency (a few files at a time); the user never waits on the page that started them — P0 — FE
 - FR-8: Progress is shown per file (waiting, uploading with a percentage, done, failed, rejected) and as a total — P0 — FE
-- FR-9: A failed transfer is retried automatically (a transient failure such as a network error, a timeout or a 5xx response); a rejection that retrying cannot fix (a 4xx other than a timeout) is not retried and is reported on that file; when automatic retries are used up the file is shown as failed — P0 — FE
-- FR-10: A progress panel stays visible while the user keeps using the app and navigating between pages, and survives route changes; it can be reached with the keyboard and by assistive technology — P0 — FE
+- FR-9: A failed transfer is retried automatically when the failure is transient (a network error, a timeout, a 5xx or a 429 answer, honouring its wait time); a rejection that retrying cannot fix (another 4xx) is not retried and is reported on that file; when the retries are used up the file is shown as failed — P0 — FE
+- FR-10: A progress panel stays visible while the user keeps using the app and navigating between pages, and is reachable with the keyboard and by assistive technology — P0 — FE
 - FR-11: Reloading or closing the tab may cancel the files not yet sent; files already uploaded stay stored — P0 — FE+BE
 - FR-12: Every upload request is idempotent: a retry of the same file in the same batch does not create a second document and returns the document the first request created — P0 — BE+FE
-- FR-13: A document is either a draft ("details missing") or complete; a document becomes complete when all five details (amount, currency, date, vendor, category) are present and valid, and the state is derived from the data, not set by the client — P0 — BE
-- FR-14: Complete a document's details later: amount (decimal greater than 0, two decimal places), currency (ISO 4217 code, default PLN), date (not in the future), vendor name, and category from the fixed list groceries, restaurants, transport, utilities, housing, health, entertainment, shopping, other; the rules are the same as in the original task — P0 — BE+FE
-- FR-15: The details can be completed in an accessible form that tells the user what is invalid — P0 — FE
-- FR-16: Edit the details of a complete document with the same validation, and change the kind of any document (draft or complete) — P0 — BE+FE
+- FR-30: Signing out, or an expired session (401), stops the background queue: files not yet sent are not uploaded under another session and the panel keeps no personal data of the ended session — P0 — FE
+
+Document status and details:
+
+- FR-13: A document has a status stored as an int-backed enum with explicit, never reused values (details_missing=1, complete=2; the column is `TINYINT UNSIGNED` with a `COMMENT` listing the mapping), exposed in the API as strings; a document becomes complete when total amount, currency, expense date, vendor and category are all present and valid, and the status is derived by the domain, not set by the client; the design leaves room for more statuses without a schema change — P0 — BE
+- FR-14: Complete or edit the details: total amount (greater than 0, at most the fraction digits of the currency's ISO 4217 minor unit; sent and returned as a decimal string formatted with those digits), currency (ISO 4217 code, default PLN), expense date (not in the future), vendor, and a category (a system or the user's own) — P0 — BE+FE
+- FR-15: The details are completed in an accessible form that tells the user what is invalid, field by field — P0 — FE
+- FR-16: Change the kind of any document (draft or complete) and edit the details of a complete document with the same validation — P0 — BE+FE
+- FR-35: The user sees the nine system categories plus their own and can add their own category (a name, unique per owner) from the details form; system categories cannot be changed; using another user's category is answered as not found; renaming and deleting own categories are out of scope — P0 — BE+FE
+- FR-36: A vendor is a per-user record (name, optional tax id, optional registered address); choosing or entering a vendor on a document finds an existing one by tax id, otherwise by name, within the owner, and creates one when none matches — P0 — BE+FE
+- FR-37: A tax id given as a Polish NIP is validated with its checksum; a tax id is unique per owner when present — P0 — BE+FE
+- FR-38: Optional place of purchase on the document (street, postal code, city, country) and optional document number — P1 — BE+FE
+- FR-39: Optional dates beyond the expense date: issue date, sale date, payment due date and billing period from-to (to not before from) — P1 — BE+FE
+- FR-40: Optional payment method (cash, card, transfer, other), stored as an int-backed enum with explicit values — P1 — BE+FE
+- FR-41: Optional buyer (name, tax id, address) for invoices; a given NIP is validated with its checksum — P1 — BE+FE
+- FR-42: Optional VAT breakdown: per tax rate, net, VAT and gross amounts in minor units, in their own table; rates are data (23, 8, 5, 0 percent, exempt, not subject); the totals stay authoritative and the breakdown is not forced to add up — P1 — BE+FE
+- FR-31: Optional line items: add, edit, reorder and remove items by hand on a document (description 1-200 characters, quantity greater than 0 with up to 3 fraction digits, unit price and line total in the currency's minor units, optional category); an item without a category uses the document's — P1 — BE+FE
+- FR-32: The UI shows the difference between the items' sum and the document total and does not block saving — P1 — FE
+- FR-33: Items can be added by a later process without changing the schema (nothing in the item rules assumes a user session or a form) — P1 — BE
+- FR-34: A document without a currency or total yet (a draft) can hold items without prices only if the architect allows it; by default items are edited together with the details (see Interpretations) — P2 — BE
+- FR-24: Reading, listing, counting, downloading, editing, deleting, and using categories and vendors are limited to the owner; an attempt on another user's document, vendor or category returns 404 — P0 — BE
+- FR-25: Only complete documents are available to the later `expense-insights` feature as expenses, through a `Contract/` query of the new context; drafts are excluded — P0 — BE
 
 Documents page:
 
-- FR-17: A Documents page, reachable from the app navigation, lists the user's documents newest first with pagination — P0 — BE+FE
-- FR-18: A complete entry shows date, vendor, category, amount with currency and the document kind; a draft entry shows that its details are missing, its kind and when it was uploaded, and offers a way to complete them — P0 — FE
-- FR-19: The page can filter the documents that still need details, and shows how many there are (the count is of all the user's drafts, not of the current page) — P0 — BE+FE
+- FR-17: A Documents page, reachable from the app navigation, lists the user's documents newest first (by id descending, which is creation order) with keyset (cursor) pagination — P0 — BE+FE
+- FR-18: Each entry shows its status; a complete entry shows date, vendor, category, amount with currency and kind; a draft entry shows that its details are missing, its kind and when it was uploaded, and offers a way to complete them — P0 — FE
+- FR-19: The page can filter the drafts and shows how many there are (the count is of all the user's drafts, not of the loaded page) — P0 — BE+FE
 - FR-20: The page has loading, empty and error states, including an empty state for a filter that matches nothing — P0 — FE
-- FR-21: The list and the draft count update as background uploads finish, without the user reloading, and without a request per file for the 100-file case — P1 — FE
-- FR-22: View or download the stored file of a document — P0 — BE+FE
-- FR-23: Delete a document together with its stored file, only after the user confirms — P0 — BE+FE
-- FR-24: Reading, listing, counting, downloading, editing and deleting are limited to the owner; an attempt on another user's document returns 404 — P0 — BE
-- FR-25: Only documents with complete details are available to the later `expense-insights` feature as expenses; drafts are excluded — P0 — BE
+- FR-21: The list and the draft count update as background uploads finish, without a reload and without a request per file for the 100-file case — P1 — FE
+- FR-22: View or download the stored file of a document; the backend checks access and nginx serves the bytes — P0 — BE+FE
+- FR-23: Delete a document together with its stored file and items, only after the user confirms — P0 — BE+FE
 
 Storage and API:
 
-- FR-26: Store files outside the web root behind a storage port with a filesystem adapter; the database holds the metadata — P0 — BE
-- FR-27: In dev and prod, keep the files on the `documents` Docker volume at `/app/var/documents`, so they survive container recreation; the storage location is configuration, not hard-coded — P0 — BE
-- FR-28: Expose the operations as REST endpoints under `/api`, described in the generated OpenAPI 3.1 spec — P0 — BE
-- FR-29: The production image creates `/app/var/documents` owned by `www-data`, so that PHP-FPM can write to the new volume — P0 — BE
-- FR-30: Signing out, or an expired session (401), stops the background queue: files not yet sent are not uploaded under another session, and the panel does not keep personal data of the ended session — P0 — FE
+- FR-26: Store files outside the web root behind a storage port; the database holds the metadata; the adapter is replaceable without changing the domain — P0 — BE
+- FR-27: The filesystem adapter writes to the shared host folder mounted at `/app/var/documents` (`DOCUMENTS_DIR`, default `./storage/documents`), the same for every replica and worker, never to a container's own filesystem; the location is configuration — P0 — BE
+- FR-28: Expose the operations as REST endpoints under `/api` (plural nouns, standard methods and status codes), described in the generated OpenAPI 3.1 spec — P0 — BE
+- FR-29: The production image's `/app/var/documents` mount point is writable by PHP-FPM (`www-data`), and the host folder permissions are documented — P0 — BE
+- FR-43: Uploads are streamed to the storage folder and downloads are served by nginx through `X-Accel-Redirect` to an `internal` location after the backend's access check; neither is buffered whole in PHP memory — P0 — BE
+- FR-44: Expensive and shared endpoints (upload, download, vendor and category creation) are rate limited per user and IP, with a structured 429 and a `Retry-After`; the limit lets a bulk upload of 100 files through at the client's bounded concurrency — P1 — BE
 
 ## Non-functional requirements
 
 Architecture and code quality (from `AGENTS.md`):
 
-- NFR-1: SOLID, and a hexagonal backend with DDD: a bounded context in `src/<Context>/` with `Domain/`, `Application/`, `Infrastructure/` and optional `Contract/`; the domain depends on neither Symfony nor Doctrine; other contexts are used only through `Contract/` or integration events; `Shared/` holds no business rules.
-- NFR-2: Domain invariants are enforced in the domain layer: allowed kind and category, positive two-decimal amount, valid currency, date not in the future, vendor name, and the rule that the draft and complete states are consistent (a document is never half complete).
-- NFR-3: Clean code (DRY, KISS, YAGNI), PSR-4 and PSR-12 / PER-CS in the backend, `.editorconfig` on both sides, and the tool limits (complexity 8, backend methods 40 lines and 5 parameters; frontend functions 60 lines, 4 parameters, cognitive complexity 10, files 300 lines).
-- NFR-4: Frontend in strict TypeScript (no `any`, no non-null assertions or unchecked casts) with SCSS only, a module in `src/features/<module>/` with the prescribed files, Redux Toolkit, typed-redux-saga for every side effect (the upload queue, the concurrency limit, the retries and the cancellation are sagas), and the dependency directions and file naming of `AGENTS.md`.
+- NFR-1: SOLID, and a hexagonal backend with DDD: a bounded context in `src/<Context>/` with `Domain/`, `Application/`, `Infrastructure/` and optional `Contract/`; the domain depends on neither Symfony nor Doctrine; other contexts are used only through `Contract/` or integration events; `Shared/` holds no business rules. The Symfony Uid component is used for ids, but the domain must still not depend on Symfony (the architect decides how, for example an id value object produced by an adapter).
+- NFR-2: Domain invariants are enforced in the domain layer: kind, status and payment method values, `Money` (positive, digits by currency), currency validity, date not in the future, NIP checksum, date order (period, due date), item rules, and the rule that a document is never half complete.
+- NFR-3: Clean code (DRY, KISS, YAGNI), PSR-4 and PSR-12 / PER-CS, `.editorconfig`, and the tool limits (complexity 8, backend methods 40 lines and 5 parameters; frontend functions 60 lines, 4 parameters, cognitive complexity 10, files 300 lines).
+- NFR-4: Frontend in strict TypeScript with SCSS only, a module in `src/features/<module>/` with the prescribed files, Redux Toolkit, typed-redux-saga for every side effect (the upload queue, concurrency limit, retries and cancellation are sagas), and the dependency directions and file naming of `AGENTS.md`.
 - NFR-5: `composer qa` and `npm run qa` report zero errors (ESLint zero warnings), with no config weakening and no suppressions.
 
 Security (OWASP):
 
-- NFR-6: Every document endpoint requires authentication through the `__Host-jwt` cookie; no token in JavaScript, bodies, headers or URLs, including on file view and download.
-- NFR-7: Object-level access control is applied to every document operation (see FR-24), and the owner is taken from the authenticated identity, never from the request. The idempotency key is scoped to the owner, so one user's key can neither read nor collide with another user's document.
-- NFR-8: Uploads are validated server-side (size, content type, field values); storage names are generated by the server so that client file names cannot cause path traversal or overwrite another file.
-- NFR-9: A served file cannot run as active content in the app origin: type from the validated content, no MIME sniffing, safe `Content-Disposition`, and no shared or persistent caching of personal data.
-- NFR-10: State changes never happen on `GET`; the cross-site request forgery protection of the upload request is assessed (see Constraints and risks).
-- NFR-11: Structured logging without PII or secrets: no vendor name, file name, file content, amount linked to a person, idempotency key or email address. With 100 files per batch, per-file log lines carry only generated identifiers and the outcome.
-- NFR-12: The bulk upload cannot exhaust server resources through one user's selection: the per-request limit stays 10 MB, and the number of simultaneous requests from the client is bounded (see the concurrency risk below).
+- NFR-6: Every document endpoint requires authentication through the `__Host-jwt` cookie; no token in JavaScript, bodies, headers or URLs, including file view and download.
+- NFR-7: Object-level access control on every operation (FR-24); the owner comes from the authenticated identity, never from the request; the idempotency key is scoped to the owner. The `X-Accel-Redirect` target is built by the server from the stored key, never from client input, and the internal location is not reachable directly.
+- NFR-8: Uploads are validated server-side (size, content, field values); storage keys are generated by the server (the UUID v7 and a fixed extension from the detected type), so client names cannot cause path traversal or overwrite.
+- NFR-9: A served file cannot run as active content in the app origin: type from the validated content, `X-Content-Type-Options: nosniff`, a safe `Content-Disposition`, a restrictive `Content-Security-Policy` for the file response, and `Cache-Control: private` (no shared cache of personal data). Headers set by PHP must survive the `X-Accel-Redirect` hand-off or be set in the internal location.
+- NFR-10: No state change on `GET`; the cross-site request forgery protection of the upload and other mutations is assessed (see Risks).
+- NFR-11: Structured logging without PII or secrets: no vendor, buyer, address, NIP, document number, file name, amount linked to a person, idempotency key or e-mail. Per-file log lines carry only generated identifiers and the outcome.
+- NFR-12: Input bounds: maximum lengths for every text field, a bounded number of items and VAT lines per document, a bounded request body, and a bounded number of simultaneous client requests.
 
 API and data:
 
-- NFR-13: REST with plural nouns, standard methods and status codes, JSON bodies for data; errors are structured and match the shared `ApiError` schema. Per-file failures (too large, wrong type, invalid field) have distinct, machine-readable outcomes so the client can tell "retry" from "report".
+- NFR-13: REST with plural nouns and structured errors matching the shared `ApiError` schema; field-level validation errors are possible; per-file failures (too large, wrong type, invalid field, rate limited) have distinct machine-readable outcomes so the client can tell "retry" from "report".
 - NFR-14: An integration test proves the OpenAPI spec matches the API; Swagger UI and the spec stay dev-only.
-- NFR-15: The list endpoint is paginated with a bounded page size and a stable order, without N+1 queries; the draft filter and the draft count are answered by indexed queries on the owner, not by loading rows.
-- NFR-16: Multi-step writes have transaction boundaries, and database rows and files stay consistent when either side fails (no row without a file, no orphaned file after delete or after a failed or duplicate upload).
-- NFR-17: Mutations are idempotent. For upload, the idempotency is enforced by the database (a unique constraint on the owner and the key), so two concurrent requests with the same key also produce one document, and a retry after a lost response returns the same document.
-- NFR-18: Schema changes are a reviewed, reversible Doctrine migration that keeps existing data and matches the mapping; the expense detail columns are nullable for drafts.
-- NFR-19: Money is handled with exact decimal arithmetic and storage, never floating point.
+- NFR-15: Schema (decided by the human): ids are UUID v7 `BINARY(16)`; `kind`, `status`, `payment_method` are `TINYINT UNSIGNED` with a column `COMMENT` listing the mapping and explicitly assigned values; money is `BIGINT` minor units; quantity is `BIGINT` thousandths; no float, no bit flags. Detail columns are nullable for drafts.
+- NFR-16: Multi-step writes have transaction boundaries, and database rows and files stay consistent when either side fails (no row without a file, no orphaned file after a failed, duplicate or deleted upload; a reconciliation of leftovers is bounded and asynchronous).
+- NFR-17: Mutations are idempotent. Upload idempotency is enforced by the database (a unique constraint on the owner and the key), so concurrent requests with the same key produce one document and a retry after a lost response returns the same document. Item and VAT replacement is idempotent (the same body twice gives the same state).
+- NFR-18: Schema changes are one reviewed, reversible Doctrine migration set that keeps existing data and matches the mapping, seeds the nine system categories (reversibly), and `BINARY(16)` ids convert at the boundary to the canonical text UUID in API and code.
+- NFR-19: No floating point anywhere: amounts, quantities and VAT in integers; the currency's fraction digits come from ISO 4217 (source: the architect decides; the repository has no library for it).
+
+Capacity and performance (starting from the `AGENTS.md` defaults, raised where the domain needs it):
+
+- NFR-27: Load: 100 000 active users; 1 000 API requests/s at peak; a burst of 100+ concurrent uploads per user (queued by the client at a bounded concurrency, but the server must tolerate 100 files arriving within a minute); data growing without bound: at least 10 000 000 documents, about 50 000 000 items and VAT lines, in the per-user `vendors` and `categories` tables, with no table scan on a user path.
+- NFR-28: Latency at p95 server time at peak: reads (list, detail, count, vendors, categories) at most 200 ms; writes (upload request recording, details, items, delete) at most 300 ms. The upload request itself streams up to 10 MB, so its latency budget is for the server's work after the last byte (content check, storage commit, row insert); anything slower (a content scan, thumbnails, later OCR) runs asynchronously.
+- NFR-29: Stateless app tier: any number of backend replicas behind the proxy; no local disk, memory or session state another replica would need. The only file location is the shared host folder (FR-27).
+- NFR-30: Every query path is served by an index named in the architecture: the list `WHERE owner_id [AND status] ORDER BY id DESC` by `(owner_id, id)` and `(owner_id, status, id)`; the draft count by `(owner_id, status)` (bounded or approximated for very large owners is the architect's call, within the latency budget); the idempotency lookup by a unique `(owner_id, idempotency_key)`; vendors by unique `(owner_id, tax_id)` and `(owner_id, name)`; categories by `(owner_id, name)`; items and VAT lines by `document_id` with `position`; foreign keys are indexed.
+- NFR-31: Keyset pagination with a bounded page size (a maximum fixed in the architecture); no `OFFSET`; the cursor is opaque and carries the last id (and the filter).
+- NFR-32: Bounded work per request: a constant number of queries independent of data size (no N+1; the list loads vendor and category in one query or a batch, items only on the detail), batch writes for items and VAT lines, bounded request and response sizes, no unbounded loop over user data.
+- NFR-33: Integration tests prove it where it is observable: the list keeps a constant query count as the data grows and its queries use an index (`EXPLAIN`).
+- NFR-34: Shared resources are protected: rate limits (FR-44), timeouts and limits on every outbound call (there are none in this run), and connection reuse; the upload size and `post_max_size`-style limits in nginx and PHP let exactly 10 MB plus form fields through.
+- NFR-35: Cache what is safe: the system categories and the static assets may be cached; no response with one user's data is shared-cached; file responses are `private`.
+- NFR-36: Large payloads are streamed: the upload from the request stream to the storage folder in chunks, the download through nginx (FR-43). A test with a 10 MB file asserts that PHP memory stays far below the file size.
 
 Frontend quality:
 
-- NFR-20: WCAG 2.1 AA for the file selection (a keyboard-operable picker as well as drag and drop), the per-file reports, the progress panel, the list, pagination, the filter, the form, states and the delete confirmation: labels, error association, keyboard use, focus management, status announcements through live regions that summarise (not one announcement per file), progress exposed as progress bars with names, 320px reflow, no information by colour alone; checked with axe.
-- NFR-21: Loading, error and empty states; stale list requests are cancelled; a form cannot be submitted twice while a request is running; refreshes caused by finishing uploads are debounced or batched (see FR-21). The draft filter is a toggle, not a text input.
-- NFR-22: The upload queue handles at least 100 files without freezing the page: per-file state updates are cheap, the panel list is virtualised or bounded, and progress updates are throttled so that 100 files do not cause a re-render storm.
+- NFR-20: WCAG 2.1 AA for the file selection (keyboard picker as well as drag and drop), per-file reports, the progress panel, the list, pagination ("load more" with focus management), the filter, the details form, the item editor with reordering by keyboard, the confirmation dialog and all states: labels, error association, focus, live-region summaries (not one announcement per file), progress bars with names, 320px reflow, no information by colour alone; checked with axe.
+- NFR-21: Loading, error and empty states; stale list requests are cancelled; inputs (vendor and category search) are debounced and cancelled; a form cannot be submitted twice while a request runs; refreshes caused by finishing uploads are debounced or batched. The draft filter is a toggle.
+- NFR-22: The upload queue handles at least 100 files without freezing the page: cheap per-file state updates, a bounded or virtualised panel list, and throttled progress updates.
+- NFR-37: The list is virtualised or bounded in the DOM so that many loaded pages do not slow the page.
 
 Verification and delivery:
 
 - NFR-23: Only integration, end-to-end, architecture and static verification; no unit tests and no test doubles of our own code. Every requirement gets a `correctness-matrix.md` row.
-- NFR-24: The production smoke test (`smoke/prod-smoke.sh` with the production images and compose file) passes and proves that an upload works through nginx and PHP-FPM onto the volume, and that a retried upload with the same key does not create a second document.
-- NFR-25: The architecture diagram in `README.md` is updated in the architecture stage; this revision adds a bulk upload queue and progress panel in the frontend, draft and complete documents, and an idempotency key in the backend, so the diagram must show them.
-- NFR-26: Compatibility: the existing session and current-user endpoints keep their behaviour, and existing data survives the migration.
+- NFR-24: The production smoke test passes and proves that an upload works through nginx and PHP-FPM onto the host folder, that a retried upload with the same key creates no second document, and that a download is served through `X-Accel-Redirect`.
+- NFR-25: The architecture diagram in `README.md` is updated in the architecture stage: the upload queue and panel, documents with status, vendors, categories, items, the storage port and the shared folder, nginx serving files after the backend's check.
+- NFR-26: Compatibility: the session and current-user endpoints keep their behaviour; existing data survives the migrations.
+- NFR-38: Extension for `document-ocr`: new statuses are new numbers; detail fields are nullable and fillable by a later process; a document is created without a user form; items and VAT lines can be added later; the Documents page shows each document's status from a label map that tolerates unknown values.
 
 ## Constraints and risks
 
-### Decided by the human (resolves OQ-1)
+### Decided by the human
 
-- A human added a named volume `documents`, mounted at `/app/var/documents` on the `backend` service, to `docker-compose.yml` (lines 60-61 and 91) and `docker-compose.prod.yml` (lines 70-72 and 96).
-- The filesystem adapter uses that path, through configuration.
-- The compose files stay outside the pipeline's write scope. Later stages must not plan changes to `docker-compose.yml` or `docker-compose.prod.yml`.
-- The `prod` stage of `backend/Dockerfile` must create `/app/var/documents` owned by `www-data`, so that the empty volume inherits the ownership. Today it only runs `mkdir -p var && chown -R www-data:www-data var` (line 41).
-- The production smoke test must prove that an upload works.
-- The e2e stack has no volume: files land in the bind-mounted `backend/var/documents`, which `.gitignore` covers through `backend/var/` (line 9).
+- Files are in the host folder `DOCUMENTS_DIR` (default `./storage/documents`, ignored by git through `/storage/` in `.gitignore`), mounted at `/app/var/documents` on the `backend` service: `docker-compose.yml:60-62` and `docker-compose.prod.yml:70-72`. This replaces the earlier named Docker volume. Not S3, not a container volume.
+- Compose files stay outside the pipeline's write scope.
+- Details are not entered before the upload; the bulk upload is background work; reload may cancel unsent files; upload requests are idempotent.
+- The schema conventions: UUID v7 `BINARY(16)`, `TINYINT UNSIGNED` enums with comments, money as `BIGINT` minor units.
+- Line items, categories table, vendors, and the optional data groups, as listed in the domain model. `document-ocr` follows and is not built.
 
-### Decided by the human on 2026-12-06 (the revision)
+### Prerequisite for X-Accel-Redirect (needs a human compose change, not a blocker)
 
-- Details are not entered before the upload. Every uploaded file is a draft with only its kind; the user completes the details later.
-- The bulk upload is background work with limited concurrency, per-file progress, automatic retry and a progress panel visible across pages.
-- Reload or tab close may cancel files not yet sent. No upload resumption after a reload is required.
-- Upload requests are idempotent for a retry of the same file in the same batch.
+nginx runs in the `frontend` service (`frontend/nginx.conf`, `docker-compose.prod.yml:79-88`), and that service mounts only `tls_certs`; the documents folder is mounted on `backend` only. `X-Accel-Redirect` makes nginx read the file itself, so the `frontend` service needs the same folder mounted read-only (for example at `/var/documents`), and `frontend/nginx.conf` needs an `internal` location with an `alias` to it. `frontend/nginx.conf` is in the frontend implementer's scope; the compose mount is not in any pipeline scope. Until the human adds the mount, the design stays valid (FR-43), but the production smoke test of the download cannot pass. See Q-1. In dev the Vite server (`frontend/vite.config.ts`, proxy to `backend:8000`) is not nginx and ignores `X-Accel-Redirect`, so dev and e2e need a documented behaviour (the architect decides, for example a fallback that streams from PHP in the non-production environment).
 
 ### Bulk upload constraints
 
-- Where a persistent panel can live: `AppLayout` is one layout route that wraps every signed-in page through `<Outlet />` (`frontend/src/app/layout/AppLayout.tsx`, `frontend/src/app/routing/AppRoutes.tsx:21-26`), so a panel rendered by the layout, and a queue held in the Redux store and sagas rather than in a page component, survive navigation. The store and root saga are created once (`frontend/src/app/store.ts`, `frontend/src/app/rootSaga.ts`). A page-local upload would stop on navigation and fails FR-10.
-- `File` objects are not serialisable. `frontend/src/app/store.ts` uses `getDefaultMiddleware` with the default checks, which warn about non-serialisable values in state and actions in development (general knowledge of Redux Toolkit). The queue therefore needs the `File` kept outside the Redux state (for example a registry keyed by a generated id) or a reviewed middleware setting; changing the lint or tool configs is not allowed, but the store setup is application code. This is an architecture decision.
-- Cancellation and progress: the API client is axios (`frontend/src/shared/api/client.ts`), which gives upload progress events and `AbortSignal` cancellation (general knowledge of axios); no existing code uses either. Sagas in the repository use `takeLatest` and `takeLeading` only (`frontend/src/features/users/redux/sagas.ts`); a bounded worker pool is a new pattern here.
-- Session end: a 401 anywhere ends the session through `connectSession` (`frontend/src/shared/api/client.ts:21-35`, `frontend/src/main.tsx:13-15`) by dispatching `sessionEnded`, and sign-out dispatches the same action (`frontend/src/features/users/redux/sagas.ts:79`). The queue must react to it (FR-30); the users module exports `sessionEnded` through its `index.ts`, so the new module can listen without a cross-module import of internals.
-- One file per request is implied by per-file progress, per-file retry and per-file idempotency. It also keeps each request within the 10 MB limit, and avoids the PHP limit on the number of files per request (`max_file_uploads`, default 20, general knowledge).
-- Concurrency on the server: nothing in the repository configures PHP-FPM workers (no `pm.*` setting, no pool file) or the dev server workers (no `PHP_CLI_SERVER_WORKERS` in any compose file). From general knowledge, the PHP built-in server used in dev (`backend/Dockerfile:19`) handles requests one at a time unless that variable is set, and the default FPM pool of the base image has a small number of children. Requests beyond that wait, so a client concurrency of a few (for example 3) is safe; a large one would only queue and time out. The exact client limit is for the architect.
-- Retries: only transient failures are retried, with a bounded number of attempts and a growing delay, and a 401 stops the queue instead of retrying. The retry reuses the same idempotency key, so a retry after a lost response cannot create a duplicate (FR-12).
-- Idempotency key: the task says "the same file in the same batch". The client generates a key per file when the batch is selected and reuses it for every attempt of that file. Whether the key travels as a header or a form field, how long keys are kept, what the server answers to a repeated key (the original document with its original status, or a distinct status), and what happens when the same key arrives with a different file are decisions for the architect. Selecting the same file again in a new batch is a new upload; deduplicating by content is not required.
-- Concurrency of duplicates: a retry can arrive while the first request is still running (a client timeout shorter than the server's work). The unique constraint of NFR-17 makes one of them lose; the loser must answer with the existing document or a defined conflict, and must not leave an orphaned file (NFR-16).
-- Reload and tab close: the browser cancels in-flight requests; a request that the server already received may still complete, so a document may exist whose response the client never saw. Those files "already uploaded stay stored". Nothing requires warning the user; a `beforeunload` confirmation while uploads are active is optional and would need to be accessible.
-- Disk and database growth: 100 files of 10 MB are 1 GB for one selection, and the task sets only a per-file limit, with no quota and no cap on the number of documents.
-- Client pre-checks are a convenience: size and type can be checked in the browser before sending, including the first bytes of the file for a content check (a `File` can be sliced), but the server stays the authority (FR-3). Invalid files are reported without a request or by the server's answer, one by one.
+- A persistent panel: `AppLayout` wraps every signed-in page through `<Outlet />` (`frontend/src/app/layout/AppLayout.tsx`, `frontend/src/app/routing/AppRoutes.tsx:21-26`), and the store and root saga are created once (`frontend/src/app/store.ts`, `frontend/src/app/rootSaga.ts`), so a panel rendered by the layout and a queue held in the store and sagas survive navigation.
+- `File` objects are not serialisable; `store.ts` uses the default serialisability checks (general knowledge of Redux Toolkit), so the queue keeps the `File` outside the state (a registry keyed by a generated id). An architecture decision.
+- The API client is axios (`frontend/src/shared/api/client.ts`), with upload progress and `AbortSignal` (general knowledge). Existing sagas use `takeLatest` and `takeLeading` only (`frontend/src/features/users/redux/sagas.ts`); a bounded worker pool is a new pattern.
+- Session end: a 401 dispatches `sessionEnded` (`frontend/src/shared/api/client.ts:21-35`, `frontend/src/main.tsx:13-15`); sign-out too (`frontend/src/features/users/redux/sagas.ts:79`); `users/index.ts` exports it.
+- One file per request: per-file progress, retry and idempotency, within 10 MB and PHP's `max_file_uploads`.
+- Server concurrency: nothing configures PHP-FPM workers or `PHP_CLI_SERVER_WORKERS` (`backend/Dockerfile:19` runs `php -S` in dev). A client concurrency of a few (for example 3) is safe; with 1 000 requests/s the production replica count is a deployment matter.
+- Retries: bounded attempts, a growing delay, the same idempotency key; 401 stops the queue. The key transport, retention, the answer to a repeated key (the original document) and the same key with a different file (a conflict) are the architect's decisions.
+- 100 files of 10 MB are 1 GB for one selection; there is no quota in the task. A per-user storage quota is Q-7.
+- Client pre-checks (size, first bytes) are a convenience; the server decides.
 
-### Draft and expense constraints
+### Schema and data constraints
 
-- Draft state: the original design stored a complete expense. The new rule has nullable detail columns and a state derived from them, with the invariants in the domain (NFR-2). A document is never "half" complete: partial details are either rejected or kept as a draft, which is a decision for the architect (FR-13 requires all five to complete it).
-- The "expense" meaning for the later `expense-insights` feature: only complete documents. The new context should expose that through a `Contract/` query, not by letting other contexts read the table (NFR-1, `backend/tests/Architecture/BoundedContextsTest.php`).
-- Listing order: "newest first" originally meant by expense date. A draft has no expense date, so the order of a list that mixes drafts and complete documents needs a defined key (see the interpretations below).
-- What identifies a draft in the list: it has no vendor or amount. The original file name is the natural label for a user with 100 drafts, but it is personal data, it must never decide the storage path (NFR-8) and must not be logged (NFR-11). Whether to store it as display metadata is for the architect.
+- Ids as `BINARY(16)` need a Doctrine type for UUID v7 and a conversion to text at the HTTP boundary; the architect chooses the mapping. The Symfony Uid component is not in `backend/composer.json`; neither are a validator, MIME, intl or money library, and `backend/Dockerfile` installs only `pdo_mysql`. The ISO 4217 minor-unit source and the content-detection method (`fileinfo`) need a decision; whether `fileinfo` is in the images was not checked by running them.
+- Ordering by id descending is creation order because UUID v7 starts with a millisecond timestamp (general knowledge of RFC 9562); ties within the same millisecond are ordered by the random part, which is stable but not strictly creation order. The list shows the upload order, not the expense date. A user who wants the expense-date order is Q-8.
+- The draft count over millions of rows for one owner is bounded by the `(owner_id, status)` index but is still a range scan for a heavy user; a maintained counter is an alternative (the architect).
+- Vendor deduplication: by tax id when present, otherwise by name; normalisation of names (case, spaces) and concurrent creation of the same vendor need the unique constraints of NFR-30 and an idempotent "find or create".
+- `docker-compose.e2e.yml` creates one user (line 53), so cross-user 404 is proven by integration tests unless the BE stage adds a second user.
 
 ### Storage and test environments
 
-- Integration tests run as `docker compose run --rm backend composer test`, which uses the dev `backend` service and therefore mounts the dev `documents` volume. A test environment that keeps the default location would write test files among the dev documents, and any cleanup there could delete them. Tests need their own storage location.
-- Database changes are rolled back per test (`backend/config/packages/dama_doctrine_test.yaml`), but files written to disk are not, so the test location needs cleanup.
-- In the e2e stack, `down -v` does not remove files in the bind mount (`docker-compose.e2e.yml:55-56`), so they accumulate between runs while the database is recreated. End-to-end tests must not depend on that folder being empty, and the 100-file test adds a lot of them.
-- `backend/.dockerignore` excludes `var/`, so local files are not copied into the production image.
-- The `migrate` service of `docker-compose.prod.yml` does not mount the volume (lines 56-57), so any storage step run there would not reach it.
+- Integration tests (`composer test`) use the dev `backend` service and therefore the dev folder, so tests need their own storage location and cleanup (database changes roll back per test through `backend/config/packages/dama_doctrine_test.yaml`, files do not).
+- In the e2e stack (`docker-compose.e2e.yml:55-56`) files land in the bind-mounted `backend/var/documents`, covered by `.gitignore` (`backend/var/`); `down -v` does not remove them. Tests must not depend on it being empty.
+- `backend/.dockerignore` excludes `var/`; the `migrate` service of `docker-compose.prod.yml` does not mount the folder.
+- The host folder's owner and mode must let `www-data` write (prod) and the dev user write (dev); this is a documented prerequisite.
 
 ### Technical constraints
 
-- Upload limits: no `upload_max_filesize`, `post_max_size` or `client_max_body_size` setting was found in the repository. From general knowledge of the tools (not from the repository), PHP defaults are 2M and 8M and nginx's is 1m, all below 10 MB. `frontend/nginx.conf:22-29` sets no body limit, the dev server is `php -S` without a `php.ini` (`backend/Dockerfile:19`), and prod copies `php.ini-production` (`backend/Dockerfile:27`).
-- Oversized requests: an nginx 413 would not use the `ApiError` shape, and PHP discards the body fields when `post_max_size` is exceeded (general knowledge). The limits must let a 10 MB file plus form fields through, and still answer larger ones in a defined way; with the idempotency key in the body, a discarded body would also lose the key, so the client must not retry such a failure as transient.
-- Web server paths: nginx sends `/api/` to PHP-FPM (`frontend/nginx.conf:22-29`) and the web root is `/app/public`, so `/app/var/documents` is outside it.
-- Security headers: `frontend/nginx.conf` sets none (no `nosniff`, no CSP), so file responses must carry their own.
-- Owner identity: the `api` firewall uses a database-less `lexik_jwt` provider (`backend/config/packages/security.yaml:10-11,27-31`) and `user_id_claim` is the email (`backend/config/packages/lexik_jwt_authentication.yaml`). A request knows the email, not `users.id`. The owner reference is an architecture decision, and access to Identity from another context must go through `Identity/Contract/`, which does not exist yet.
-- No domain or application layer exists yet: this feature creates the first one, and the first Doctrine XML mapping (comment in `backend/config/packages/doctrine.yaml`). `backend/config/services.yaml` autowires all of `App\`, so its excludes need checking against domain classes.
-- A new bounded context must be added to `backend/deptrac.contexts.yaml`, or `backend/tests/Architecture/BoundedContextsTest.php` fails.
-- Libraries: `backend/composer.json` has no validator, MIME, intl, UID or money library, and `backend/Dockerfile` installs only `pdo_mysql` on top of the base images. The source of ISO 4217 codes and the method of content-based type detection need a decision. Whether the `fileinfo` extension is present in the images was not checked by running them.
-- Errors: `backend/src/Shared/Infrastructure/Http/ApiError.php` and `ApiExceptionSubscriber.php` give only `{code, message}`, with the message being the status text and a closed schema. There is no field-level validation error, which the accessible completion form (FR-15) and per-file rejection reasons (FR-6) may need.
-- Client errors: `frontend/src/shared/api/apiFailure.ts` distinguishes only unauthorized, unreachable and server, so validation, not-found, too-large and unsupported-type cases are not recognised today, and neither is the retry-or-report decision of FR-9.
-- OpenAPI contract test: `backend/tests/Integration/Shared/OpenApi/OpenApiContractTest.php:133-134` requires every response with content to be `application/json` only, so a binary file response needs the test extended. Every router `/api` operation must be documented, and each documented status except 500 needs a provoked case; a repeated-key upload adds a status or response to provoke.
-- End-to-end ownership: `docker-compose.e2e.yml` creates one user (line 53), so cross-user 404 is proven by integration tests unless the BE stage adds a second user there.
-- Existing end-to-end test: `frontend/e2e/layout.spec.ts:29-34` asserts exactly one navigation link and no Documents link, and the same helper is used again later in the file. It must change with FR-17.
-- End-to-end test of 100 files: Playwright can attach many files to a file input; the 100 fixtures must be generated by the test, since each must be a valid JPEG, PNG or PDF. Drag and drop needs a synthesised drop event. Runs are slow against a real API, so the test design should keep the volume realistic but small in bytes.
-- Smoke script: the `request` helper in `smoke/prod-smoke.sh` (lines 18-25) sends only JSON or empty requests, so the upload check needs a multipart request and a sample file, and the retry check sends it twice with the same key. The smoke stack mounts only `./smoke` and `./docs` into the smoke container (`docker-compose.smoke.yml:57-59`).
-- UI components: `frontend/src/shared/ui/` has no select, file input, drop zone, date field, modal confirmation dialog, table or list, pagination, progress bar, toggle or live-region component. `TextField` covers only email, password and text. `Button` has no destructive variant and `EmptyState` has no action slot. `react-aria-components` is already a dependency (`frontend/package.json`) and covers several of these.
+- Upload limits: no `upload_max_filesize`, `post_max_size` or `client_max_body_size` is set in the repository. From general knowledge, PHP defaults are 2M and 8M and nginx's is 1m. `frontend/nginx.conf:22-29` sets no body limit and no `X-Accel` location, and does not stream request bodies (`fastcgi_request_buffering` is on by default, general knowledge: nginx buffers the whole body to disk before PHP; with `off` it streams). An nginx 413 is not an `ApiError`, and PHP drops the body when `post_max_size` is exceeded.
+- Security headers: `frontend/nginx.conf` sets none; file responses must carry their own (NFR-9).
+- Owner identity: the `api` firewall uses a database-less `lexik_jwt` provider (`backend/config/packages/security.yaml:10-11,27-31`) with the e-mail as the user id claim (`backend/config/packages/lexik_jwt_authentication.yaml`). A request knows the e-mail, not `users.id`; the owner reference and the access through `Identity/Contract/` (which does not exist) are architecture decisions.
+- No domain or application layer exists; this feature creates the first, and the first Doctrine XML mapping (`backend/config/packages/doctrine.yaml`). `backend/config/services.yaml` autowires all of `App\`.
+- A new context must be added to `backend/deptrac.contexts.yaml`, or `backend/tests/Architecture/BoundedContextsTest.php` fails.
+- Errors: `ApiError.php` and `ApiExceptionSubscriber.php` give only `{code, message}` with a closed schema; no field-level errors and no `Retry-After` (FR-15, FR-44).
+- Client errors: `frontend/src/shared/api/apiFailure.ts` knows only unauthorized, unreachable and server.
+- OpenAPI contract test: `backend/tests/Integration/Shared/OpenApi/OpenApiContractTest.php:133-134` requires every response with content to be `application/json`; a file response needs it extended. Each documented status except 500 needs a provoked case.
+- Existing e2e test `frontend/e2e/layout.spec.ts:29-34` asserts exactly one navigation link and must change with FR-17.
+- Smoke script: `smoke/prod-smoke.sh` (lines 18-25) sends only JSON or empty requests; it needs a multipart upload, a repeat with the same key and a download; `docker-compose.smoke.yml:57-59` mounts only `./smoke` and `./docs`.
+- UI components: `frontend/src/shared/ui/` has no select, combobox, file input, drop zone, date field, modal dialog, table or list, pagination, progress bar, toggle, live region or sortable list; `react-aria-components` is a dependency (`frontend/package.json`).
 
 ### Risks
 
-- Cross-site request forgery: `session` and `csrf_protection` are enabled in `backend/config/packages/framework.yaml`, but the API is stateless. A multipart `POST` needs no preflight (general knowledge), so protection rests on the `SameSite=Strict` cookie, which does not stop other origins on the same site. Bulk upload does not change this, but it raises the impact of a forged upload.
-- Network exposure: the dev backend is published on all host interfaces (`docker-compose.yml:62-63`, noted in `docs/features/rest-api/security-review.md`). This matters more once it holds financial documents.
-- No login throttling (accepted limitation, `docs/features/rest-api/implementation.md`): an account compromise now exposes documents, and an attacker can fill the disk quickly with bulk requests because there is no quota.
-- Active content: an uploaded PDF or a polyglot image can pass a signature check, which is why NFR-9 applies in addition to FR-3.
-- Duplicates: without enforcement in the database, a retry race creates two documents and two files (see NFR-17).
-- Re-render storms and memory: 100 `File` objects, per-file progress events and a long list in the panel can make the page slow (NFR-22).
-- Unfinished drafts accumulate: nothing expires a draft, and the user may leave many. The draft count and filter (FR-19) are the only remedy in scope.
+- Cross-site request forgery: the API is stateless and `SameSite=Strict` is the protection (`backend/config/packages/framework.yaml` enables `csrf_protection` but the API does not use it); a forged upload is more costly with bulk and no quota.
+- Network exposure: the dev backend is published on all interfaces (`docker-compose.yml:63-64`, noted in `docs/features/rest-api/security-review.md`); it now holds financial documents.
+- No login throttling (accepted earlier, `docs/features/rest-api/implementation.md`): a compromised account can fill the disk without a quota.
+- Active content: a PDF or a polyglot image can pass a signature check (NFR-9).
+- Duplicates: without a database constraint a retry race creates two documents (NFR-17).
+- Orphaned files: a crash between the file write and the row insert leaves a file; NFR-16 requires a bounded reconciliation.
+- Re-render storms and memory with 100 files (NFR-22).
+- Unfinished drafts accumulate; the count and the filter are the only remedy in scope.
+- Hot index on `id` ascending for new rows: UUID v7 is time-ordered, so inserts append at the end of each owner's range of `(owner_id, id)`; this is good for the B-tree but concentrates writes of one user. Acceptable.
+- NIP privacy: tax ids and addresses are personal data (sole traders); they follow NFR-11.
 
 ### Interpretations adopted
 
-These are not blocking; the human can revise them at architecture approval.
+The human can revise these at architecture approval.
 
-- The category list is exactly the nine named values.
-- The kind can be changed later, as the task now says; the file itself cannot be replaced. This reverses the earlier interpretation that the kind is not editable.
-- Completing details is all-or-nothing: the five details are saved together and valid together. Clearing the details of a complete document, which would turn it back into a draft, is not a requirement.
-- Amount input with up to two fraction digits is accepted and shown with two; more digits are rejected. Two decimals apply to every currency, as the task states, including currencies whose ISO 4217 minor unit differs.
-- "Newest first" is by a single document date: the expense date for a complete document and the upload date for a draft, descending, with a stable tie-breaker. The architect may choose another documented key, for example the upload time for all documents.
-- "At least 100 in one selection" is a minimum for the client queue. A selection above that is not rejected by a fixed number unless the architect sets a documented cap.
-- "A few at a time" means a small fixed client concurrency chosen by the architect; "progress per file" means a percentage of bytes sent, not of server processing.
-- A retried upload "in the same batch" is recognised by a key the client generates per file for that selection; a new selection of the same file is a new upload.
-- "10 MB" is the per-file limit; the architecture states the exact byte count and uses it in both the backend and the frontend.
+- The nine categories are the system categories; the user can add their own (FR-35).
+- The kind can be changed later; the file cannot be replaced.
+- Completing the details is all-or-nothing for the five required details. The optional groups can be saved at any time, on drafts too, except the items and VAT lines, which need the currency (FR-34: they are edited with a currency set).
+- The old "two decimal places" rule is replaced by the currency's ISO 4217 digits.
+- "Newest first" is by id descending (the upload order, the human's decision), for drafts and complete documents alike.
+- "At least 100" is a minimum for the client queue; no fixed cap unless the architect documents one.
+- "A few at a time" is a small fixed client concurrency chosen by the architect; progress per file is the percentage of bytes sent.
+- A retried upload "in the same batch" is recognised by a client-generated key per file for that selection; selecting the same file again is a new upload.
+- "10 MB" is a byte count the architecture states once and uses in both the backend and the frontend.
+- The buyer is stored as optional columns on the document, the place of purchase too; only the vendor is an entity.
 
 ### Left to later stages
 
-Amount upper bound, vendor name maximum length, page size, ISO 4217 source, the time zone that defines "today", the idempotency key transport, lifetime and conflict behaviour, the owner key, the field error shape, the file and database consistency strategy, the file response headers, the client concurrency and retry limits (attempts and delays), where the `File` objects are kept, whether the original file name is stored, the list order key, how the draft count is returned (a field of the list response or its own endpoint), and how the list refresh on upload completion is batched.
+Amount upper bound, text maximum lengths, the page size maximum, the ISO 4217 source, the time zone that defines "today", the idempotency key transport, retention and conflict behaviour, the owner key, the field error shape, the file and database consistency strategy, the response headers of files, client concurrency and retry limits, where the `File` objects are kept, whether the original file name is stored (recommended: yes, as display metadata), the cursor format, the draft count method, the category id type, the VAT rate representation, the nginx upload buffering setting, the dev fallback for downloads, and the rate limit values.
 
 ## Code context
 
@@ -209,35 +341,48 @@ Backend:
 
 - Contexts present: `backend/src/Identity/` and `backend/src/Shared/`, infrastructure only.
 - Routes: explicit YAML with methods in `backend/config/routes.yaml`; invokable `#[AsController]` classes with OpenAPI attributes, as in `backend/src/Identity/Infrastructure/Http/ShowCurrentUserController.php`.
-- Authentication and access: `backend/config/packages/security.yaml` (`^/api` requires full authentication).
-- User entity and creation: `backend/src/Identity/Infrastructure/Security/User.php` (integer id, unique email, table `users`); `backend/src/Identity/Infrastructure/Cli/CreateUserCommand.php`.
+- Authentication: `backend/config/packages/security.yaml` (`^/api` requires full authentication).
+- User entity: `backend/src/Identity/Infrastructure/Security/User.php` (integer id, unique e-mail, table `users`); `backend/src/Identity/Infrastructure/Cli/CreateUserCommand.php`.
 - Errors: `backend/src/Shared/Infrastructure/Http/ApiError.php`, `backend/src/Shared/Infrastructure/Http/ApiExceptionSubscriber.php`.
-- Shared OpenAPI responses (Unauthorized, NotFound, MethodNotAllowed, InternalServerError): `backend/src/Shared/Infrastructure/OpenApi/ApiDefinition.php`.
-- Layer rules: `backend/deptrac.yaml` (Domain depends on nothing), `backend/deptrac.contexts.yaml`.
+- Shared OpenAPI responses: `backend/src/Shared/Infrastructure/OpenApi/ApiDefinition.php`.
+- Layer rules: `backend/deptrac.yaml`, `backend/deptrac.contexts.yaml`.
 - Persistence and wiring: `backend/config/packages/doctrine.yaml`, `backend/config/services.yaml`.
 - Migrations: `backend/migrations/Version20261205143302.php` (users); `backend/tests/Integration/Shared/DatabaseSchemaTest.php` requires migrations to match the mapping.
 - Tests: `backend/tests/Integration/ApiTestCase.php`, `backend/tests/Integration/Support/OpenApiSpec.php`, `backend/tests/Architecture/TestStrategyTest.php`.
-- No existing pattern for pagination, transactions, file upload, idempotency keys or ownership checks was found.
+- No existing pattern for pagination, transactions, file upload, idempotency, ownership checks, rate limiting or Messenger was found (`backend/composer.json` has `ext-pdo` and `ext-json` only).
 
 Runtime:
 
-- Files to change within the pipeline scope: `backend/Dockerfile` (FR-29, upload limits), `frontend/nginx.conf` (upload limit), `smoke/prod-smoke.sh` (NFR-24).
-- Read only for the pipeline: `docker-compose.yml`, `docker-compose.prod.yml` (volume already declared).
-- Related: `docker-compose.e2e.yml`, `docker-compose.smoke.yml`, `.gitignore`, `backend/.dockerignore`, `README.md` (architecture diagram between the `architecture-diagram` markers, lines 53-84, which today shows only the `users` module and the Identity and Shared contexts).
-- Write scopes: `orchestrator/src/pipeline.ts` (the backend implementer cannot write `frontend/nginx.conf`, which belongs to the frontend implementer).
+- Files to change within the pipeline scope: `backend/Dockerfile` (the mount point, upload limits), `frontend/nginx.conf` (upload limit and streaming, the `internal` location for `X-Accel-Redirect`, security headers), `smoke/prod-smoke.sh`, `docker-compose.e2e.yml` (only the healthcheck is in the backend scope).
+- Read only: `docker-compose.yml`, `docker-compose.prod.yml` (the host folder is declared on `backend`; `frontend` needs the read-only mount, see Q-1).
+- Related: `docker-compose.smoke.yml`, `.gitignore` (`/storage/`, `backend/var/`), `backend/.dockerignore`, `README.md` (architecture diagram between the markers).
 
 Frontend:
 
-- Navigation and routing: `frontend/src/app/navigation/appPages.ts` (only Dashboard) drives `frontend/src/app/routing/AppRoutes.tsx` and `frontend/src/app/layout/AppLayout.tsx`; paths in `frontend/src/app/routing/paths.ts`.
-- Persistent placement: `frontend/src/app/layout/AppLayout.tsx` renders `AppShell` with the navigation, the account menu and `<Outlet />`; it stays mounted across signed-in pages, so it is where an always-visible panel can be placed (`frontend/src/shared/ui/app-shell/AppShell.tsx` is the shell it uses). The app layer may depend on feature modules only through their `index.ts` (as it does for `UserMenu`).
-- Page pattern: `frontend/src/app/pages/DashboardPage.tsx` with `frontend/src/shared/ui/page/Page.tsx` and `frontend/src/shared/ui/empty-state/EmptyState.tsx`.
-- State wiring: `frontend/src/app/store.ts` (combined reducers, thunk off, saga middleware, default serialisability checks), `frontend/src/app/rootSaga.ts`.
-- Module pattern: `frontend/src/features/users/` (`index.ts`, `types.ts`, `api.ts`, `components/`, `redux/`); its sagas use `takeLatest` and `takeLeading` (`redux/sagas.ts`) and it exports `sessionEnded` for other modules (`index.ts`).
-- API client: `frontend/src/shared/api/client.ts` (axios, base URL `/api`, handles 401), `frontend/src/shared/api/apiFailure.ts`.
-- Shared UI: `frontend/src/shared/ui/`; `react-aria-components` is already a dependency (`frontend/package.json`).
-- Dev proxy: `frontend/vite.config.ts` sends `/api` to `backend:8000`.
-- Lint rules: `frontend/eslint.config.js`.
-- End-to-end tests: `frontend/e2e/` with `helpers.ts`, and `frontend/playwright.config.ts`.
+- Navigation and routing: `frontend/src/app/navigation/appPages.ts` (only Dashboard), `frontend/src/app/routing/AppRoutes.tsx`, `frontend/src/app/layout/AppLayout.tsx`, `frontend/src/app/routing/paths.ts`.
+- Persistent placement: `AppLayout.tsx` with `frontend/src/shared/ui/app-shell/AppShell.tsx`; the app layer reaches a feature only through its `index.ts`.
+- Page pattern: `frontend/src/app/pages/DashboardPage.tsx`, `frontend/src/shared/ui/page/Page.tsx`, `frontend/src/shared/ui/empty-state/EmptyState.tsx`.
+- State wiring: `frontend/src/app/store.ts`, `frontend/src/app/rootSaga.ts`.
+- Module pattern: `frontend/src/features/users/` (`index.ts`, `types.ts`, `api.ts`, `components/`, `redux/`).
+- API client: `frontend/src/shared/api/client.ts`, `frontend/src/shared/api/apiFailure.ts`.
+- Shared UI: `frontend/src/shared/ui/`; `react-aria-components` in `frontend/package.json`.
+- Dev proxy: `frontend/vite.config.ts`; lint rules: `frontend/eslint.config.js`; e2e: `frontend/e2e/` with `helpers.ts`, `frontend/playwright.config.ts`.
+- Write scopes: `orchestrator/src/pipeline.ts`.
+
+## Questions for the human
+
+Each has a recommended default that the requirements already follow.
+
+- Q-1: nginx must read the documents folder for `X-Accel-Redirect`, but the `frontend` service (nginx) does not mount it. Options: (a) you add a read-only mount of `${DOCUMENTS_DIR:-./storage/documents}` to the `frontend` service in `docker-compose.prod.yml` (and the smoke override), (b) extend the write scope to the compose files, (c) stream downloads from PHP. Default: (a); until then the architecture still specifies `X-Accel-Redirect` and dev streams from PHP.
+- Q-2: Line items carry a unit (szt., kg, kWh) and a VAT rate on real documents. Options: add an optional unit and an optional VAT rate to the item, or leave them out. Default: leave them out of this run; `document-ocr` can add columns, and the document-level VAT breakdown covers the rates.
+- Q-3: Foreign-currency documents carry an exchange rate and the PLN amount. Options: store only the document currency, or add an optional rate and PLN amount. Default: only the document currency; charts that mix currencies are then a later decision.
+- Q-4: Correction invoices have negative amounts, but the amount must be greater than 0. Options: reject them, or allow negative on a kind. Default: reject; the user records the corrected total as a new expense.
+- Q-5: Kinds beyond receipt, invoice and bill (proforma, simplified invoice, bank statement line). Default: only the three kinds; the enum values leave room for more.
+- Q-6: Tax ids other than a Polish NIP (EU VAT numbers with a country prefix). Default: validate the checksum only for a 10-digit NIP (an optional `PL` prefix and dashes are stripped); any other non-empty value is accepted as free text up to a maximum length, with no checksum.
+- Q-7: A per-user storage quota or document cap (100 files of 10 MB is 1 GB per selection). Default: none in this run; rate limits and the 10 MB limit only; a quota is a later feature.
+- Q-8: The list order by upload time (id descending) is what you decided, but users may expect the expense date order. Default: id descending only; sorting by expense date is not offered in this run.
+- Q-9: Store the original file name as display metadata so the user can recognise 100 drafts. Default: yes, up to a maximum length, shown only to the owner, never in a path or a log.
+- Q-10: The items and VAT lines of a draft: allowed before the currency is set? Default: the currency is required before items or VAT lines are saved (they are edited with the details form).
 
 ## Open questions
 
