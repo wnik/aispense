@@ -69,6 +69,7 @@ function runnerConfig(model?: string): RunnerConfig {
   const windowTokens = process.env.AISPENSE_CONTEXT_WINDOW;
   return {
     handoffAtPercent: envNumber('AISPENSE_HANDOFF_AT', 50),
+    implHandoffAtPercent: envNumber('AISPENSE_HANDOFF_AT_IMPL', 70),
     contextWindowTokens: windowTokens ? envNumber('AISPENSE_CONTEXT_WINDOW', 0) : undefined,
     handoffGraceTurns: envNumber('AISPENSE_HANDOFF_GRACE_TURNS', 8),
     maxTurns: envNumber('AISPENSE_MAX_TURNS', 300),
@@ -310,7 +311,7 @@ async function runStage(state: State, id: StageId, cfg: RunnerConfig, maxCost: n
         maxBudgetUsd: maxCost !== undefined ? Math.max(maxCost - state.totalCostUsd, 0.01) : undefined,
         log: (event, data) => log(event, { stage: id, ...data }),
       },
-      cfg,
+      st.kind === 'impl' ? { ...cfg, handoffAtPercent: cfg.implHandoffAtPercent } : cfg,
     );
     run.sessions.push({ sessionId: result.sessionId, endedBy: result.endedBy, contextPercent: result.contextPercent, costUsd: result.costUsd });
     state.totalCostUsd += result.costUsd;

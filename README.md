@@ -170,6 +170,7 @@ Each run stops with an exit code:
 | `--model <id>` / `AISPENSE_MODEL` | Overrides the `model:` of every agent (by default each agent uses the model in its frontmatter) |
 | `--repo-context "<text>"` | Extra context for every agent |
 | `AISPENSE_HANDOFF_AT` (50) | Context used (%) that triggers a handoff to a fresh session |
+| `AISPENSE_HANDOFF_AT_IMPL` (70) | The same for the implementation stages (`be`, `fe`), which read every design artifact first |
 
 Everything is in `docs/features/<feature>/`: artifacts, `state.json`, `progress.md` and
 handoffs. Gates that fail send the work back to the implementer (up to 5 times), and

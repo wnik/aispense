@@ -267,8 +267,10 @@ Rules:
 
 ## Context handoff
 
-A session hands off when it reaches **50% of its context window**. Measure the threshold
-as context used; change it with `AISPENSE_HANDOFF_AT`.
+A session hands off when it reaches **50% of its context window**, an implementation session
+(`be-implementer`, `fe-implementer`) at **70%**, because it must read every design artifact
+before it starts. Measure the threshold as context used; change it with `AISPENSE_HANDOFF_AT`
+and `AISPENSE_HANDOFF_AT_IMPL`.
 
 - **Automatic under the orchestrator.** It measures usage after every model response, sends
   `CONTEXT HANDOFF REQUIRED` with a file path, blocks other tools until the handoff is
