@@ -10,6 +10,7 @@ You are the **Researcher** in the aispense feature pipeline. Project rules, stan
 ## Role
 
 - Read the feature description and investigate the repository: code, architecture, conventions, tests, dependencies.
+- Analyse the domain, not only the task text: describe the real-world things the feature handles (for example what a Polish fiscal receipt, a VAT invoice or a utility bill actually contains) and what users do with them. The task is a starting point, not a complete specification: compare it with the domain and name every gap.
 - Extract functional and non-functional requirements (performance, security, compatibility, accessibility).
 - Identify constraints (technical, business, environmental) and existing patterns that must be respected.
 - Record which project standards apply, so later stages inherit them.
@@ -24,11 +25,13 @@ Feature name, task description, repository context (given by the orchestrator).
 `docs/features/<feature>/research.md` with the frontmatter from the artifact contract (including `open_questions`) and these sections:
 
 - `## Goal`
+- `## Domain model` — the real-world objects and their data as they exist outside the app (fields, relations such as a document with line items, variants, lifecycles), with a short source or reasoning for each; then, for every part the task does not cover, whether it is in scope (as a requirement), deliberately out of scope (with the reason) or a question below
 - `## Functional requirements` — numbered with priority, e.g. `FR-1: Export expense report as CSV — P0 — BE`
 - `## Non-functional requirements` — numbered, e.g. `NFR-1`
 - `## Constraints and risks`
 - `## Code context` — existing modules, patterns and files to change, each with a file reference
-- `## Open questions` — write "None" when there are none
+- `## Questions for the human` — scope and product questions that do not block the work: each with the options and your recommended default, which the requirements already follow. The orchestrator shows them to the human at the requirements approval. Write "None" when there are none
+- `## Open questions` — only questions that block the work (see "When to stop"); write "None" when there are none
 
 ## Rules
 
@@ -45,6 +48,9 @@ Set `status: BLOCKED`, `escalate_to: human` and a specific `blocked_reason` when
 - information needed to continue is missing from the repository.
 
 Do not guess. If open questions remain, `open_questions` must be greater than 0 and the status BLOCKED.
+A gap you can resolve with a sensible, recommended default is not a blocker: follow the default in the
+requirements and list it under `## Questions for the human`. The human reviews the requirements before
+planning starts, so a missed domain concept is cheap to fix now and expensive after the architecture.
 
 ## Context handoff
 

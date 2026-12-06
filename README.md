@@ -133,7 +133,7 @@ Create a user like in the quick start, with `-f docker-compose.prod.yml` and `ph
 An orchestrator runs a pipeline of Claude agents for every feature:
 
 ```
-research → plan → matrix → architecture → [your approval] → BE → BE review → FE → FE review
+research → [your approval] → plan → matrix → architecture → [your approval] → BE → BE review → FE → FE review
         → security review → quality gate → verify → docs
 ```
 
@@ -141,7 +141,7 @@ research → plan → matrix → architecture → [your approval] → BE → BE 
 cd orchestrator && npm install     # needs Node.js 22.18+
 
 npm run feature -- expense-report --task "Monthly expense report exportable as CSV"
-npm run feature -- expense-report --resume --approve    # after reviewing architecture.md
+npm run feature -- expense-report --resume --approve    # after reviewing research.md, then architecture.md
 npm run feature -- expense-report --status
 ```
 
@@ -162,8 +162,8 @@ Each run stops with an exit code:
 
 | Option | Meaning |
 |---|---|
-| `--auto` | Do not stop for the architecture approval |
-| `--revise "<changes>"` | With `--resume` at the approval: send the architecture back to the architect with these changes; it stops for approval again |
+| `--auto` | Do not stop for the approvals (requirements and architecture) |
+| `--revise "<changes>"` | With `--resume` at an approval: send that stage (research or architecture) back with these changes; it stops for approval again |
 | `--revise "<changes>" --from <stage>` | With `--resume` at any point before the feature is done: change the requirements or the design and restart at `research`, `plan`, `matrix` or `architecture`; every later stage reruns and it stops for approval again |
 | `--commit` | Commit each approved stage on `feature/<feature>` |
 | `--max-cost <usd>` | Stop when the total cost reaches this amount |

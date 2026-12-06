@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { loadAgent } from '../src/agents.ts';
 import { readmeDiagramErrors } from '../src/artifacts.ts';
-import { ORDER, STAGES, route, scopePath, type StageId } from '../src/pipeline.ts';
+import { ORDER, STAGES, pendingCheckpoint, route, scopePath, type StageId } from '../src/pipeline.ts';
 
 const REPO_ROOT = resolve(import.meta.dirname, '..', '..');
 const after = (id: StageId) => ORDER.slice(ORDER.indexOf(id) + 1);
@@ -79,4 +79,14 @@ test('only the architect may write README.md, and implementers only their half o
 
 test('the README contains a valid architecture diagram', () => {
   assert.deepEqual(readmeDiagramErrors(readFileSync(join(REPO_ROOT, 'README.md'), 'utf8')), []);
+});
+
+test('the run waits for the requirements approval after research and for the design approval after architecture', () => {
+  assert.equal(pendingCheckpoint('research', []), undefined);
+  assert.equal(pendingCheckpoint('plan', []), 'research');
+  assert.equal(pendingCheckpoint('plan', ['research']), undefined);
+  assert.equal(pendingCheckpoint('architecture', ['research']), undefined);
+  assert.equal(pendingCheckpoint('be', ['research']), 'architecture');
+  assert.equal(pendingCheckpoint('be', ['research', 'architecture']), undefined);
+  assert.equal(pendingCheckpoint('be', ['architecture']), 'research');
 });

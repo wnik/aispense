@@ -11,7 +11,7 @@ Features are built by a pipeline of agents driven by a deterministic orchestrato
 (`orchestrator/`). The script, not an agent, decides what runs next.
 
 ```
-research → plan → matrix → architecture → [human approval] → BE → BE review → FE → FE review
+research → [human approval] → plan → matrix → architecture → [human approval] → BE → BE review → FE → FE review
         → security review → quality gate → verify → docs
 ```
 
@@ -46,7 +46,7 @@ stage: security                  # the stage id (see table below)
 status: PASS                     # doc/impl stages: DONE | BLOCKED; gates: PASS | FAIL | BLOCKED
 findings: { critical: 0, high: 0, medium: 1, low: 3 }   # gates only
 responsible: be                  # gates with FAIL only: be | fe | both
-open_questions: 0                # research only; > 0 requires BLOCKED
+open_questions: 0                # research only: blocking questions; > 0 requires BLOCKED
 escalate_to: architect           # BLOCKED only: researcher | planner | architect | human
 blocked_reason: "The contract has no way to page expenses by month (FR-3)."   # BLOCKED only
 ---

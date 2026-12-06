@@ -51,7 +51,16 @@ export const STAGES: readonly Stage[] = [
     agent: 'researcher',
     artifact: 'research.md',
     kind: 'doc',
-    sections: ['Goal', 'Functional requirements', 'Non-functional requirements', 'Constraints and risks', 'Code context', 'Open questions'],
+    sections: [
+      'Goal',
+      'Domain model',
+      'Functional requirements',
+      'Non-functional requirements',
+      'Constraints and risks',
+      'Code context',
+      'Questions for the human',
+      'Open questions',
+    ],
     writeScope: ['feature-docs'],
   },
   {
@@ -156,8 +165,19 @@ export function isStageId(value: string): value is StageId {
   return (ORDER as readonly string[]).includes(value);
 }
 
-/** Stage after which a human approves the design (skipped with --auto). */
-export const APPROVAL_CHECKPOINT: StageId = 'architecture';
+/**
+ * Stages after which a human approves before the pipeline goes on (skipped with --auto): the
+ * requirements after research, so a scope change costs one stage, and the design after architecture.
+ */
+export const APPROVAL_CHECKPOINTS: readonly StageId[] = ['research', 'architecture'];
+
+/** The last design stage: --revise can restart at any stage up to and including it. */
+export const LAST_DESIGN_STAGE: StageId = 'architecture';
+
+/** The first checkpoint before `next` that is not approved yet, i.e. where the run must wait. */
+export function pendingCheckpoint(next: StageId, approved: readonly StageId[]): StageId | undefined {
+  return APPROVAL_CHECKPOINTS.find((c) => ORDER.indexOf(c) < ORDER.indexOf(next) && !approved.includes(c));
+}
 
 export const LIMITS = {
   /** Fix loops: each time a gate FAIL sends work back to an implementer. */

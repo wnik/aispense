@@ -29,7 +29,10 @@ export interface State {
   queue: StageId[];
   iteration: number;
   escalations: number;
-  architectureApproved: boolean;
+  /** Approval checkpoints (APPROVAL_CHECKPOINTS) the human has approved in their current version. */
+  approved: StageId[];
+  /** The checkpoint the run is waiting at while status is 'awaiting-approval'. */
+  awaitingCheckpoint?: StageId;
   /** Feedback for a stage's next run (gate findings, escalation question, human answers). */
   pendingInput: Partial<Record<StageId, string>>;
   /** Latest handoff per stage, consumed by that stage's next session. */
@@ -59,7 +62,7 @@ export function newState(feature: string, task: string, repoContext: string): St
     queue: [...ORDER],
     iteration: 0,
     escalations: 0,
-    architectureApproved: false,
+    approved: [],
     pendingInput: {},
     pendingHandoff: {},
     handoffCount: {},
@@ -71,7 +74,13 @@ export function newState(feature: string, task: string, repoContext: string): St
 export function loadState(repoRoot: string, feature: string): State | null {
   const p = statePath(repoRoot, feature);
   if (!existsSync(p)) return null;
-  return JSON.parse(readFileSync(p, 'utf8')) as State;
+  const state = JSON.parse(readFileSync(p, 'utf8')) as State & { architectureApproved?: boolean };
+  // Runs started before research approval existed: their research counts as approved.
+  if (state.approved === undefined) {
+    state.approved = state.architectureApproved ? ['research', 'architecture'] : ['research'];
+    delete state.architectureApproved;
+  }
+  return state;
 }
 
 export function saveState(repoRoot: string, state: State): void {

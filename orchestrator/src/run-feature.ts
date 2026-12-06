@@ -17,12 +17,24 @@ import {
   matrixErrors,
   outcomeOf,
   readmeDiagramErrors,
+  sectionBody,
   validateArtifact,
   type ArtifactMeta,
 } from './artifacts.ts';
 import { renderReadmeDiagram } from './diagram.ts';
 import { commitStage, ensureFeatureBranch } from './git.ts';
-import { APPROVAL_CHECKPOINT, LIMITS, ORDER, isStageId, route, scopePath, stage, type StageId } from './pipeline.ts';
+import {
+  APPROVAL_CHECKPOINTS,
+  LAST_DESIGN_STAGE,
+  LIMITS,
+  ORDER,
+  isStageId,
+  pendingCheckpoint,
+  route,
+  scopePath,
+  stage,
+  type StageId,
+} from './pipeline.ts';
 import { runSession, type RunnerConfig } from './runner.ts';
 import { featureDir, loadState, newState, saveState, type StageRun, type State } from './state.ts';
 
@@ -89,7 +101,8 @@ function makeLogger(feature: string) {
  */
 function reviseFrom(state: State, from: StageId, changes: string, log: (event: string, data?: Record<string, unknown>) => void): void {
   state.queue = ORDER.slice(ORDER.indexOf(from));
-  state.architectureApproved = false;
+  // Approvals of checkpoints before `from` stand; the restarted stages need approval again.
+  state.approved = state.approved.filter((c) => ORDER.indexOf(c) < ORDER.indexOf(from));
   state.pendingHandoff = {};
   state.status = 'running';
   state.task = `${state.task}\n\nChanged by the human reviewer on ${new Date().toISOString().slice(0, 10)}:\n${changes}`;
@@ -103,6 +116,19 @@ function reviseFrom(state: State, from: StageId, changes: string, log: (event: s
     ].join('\n'),
   );
   log('revision-requested', { from });
+}
+
+/** Tells the human what to review at a checkpoint, with the questions the stage left for them. */
+function printApprovalRequest(feature: string, checkpoint: StageId): void {
+  const artifact = `docs/features/${feature}/${stage(checkpoint).artifact}`;
+  const path = join(REPO_ROOT, artifact);
+  const questions = existsSync(path) ? sectionBody(readFileSync(path, 'utf8'), 'Questions for the human').trim() : '';
+  const what = checkpoint === 'research' ? 'the requirements' : 'the design';
+  console.log(`\nReview ${what} in ${artifact}.`);
+  if (questions !== '' && questions.toLowerCase() !== 'none') console.log(`\nQuestions for you:\n${questions}`);
+  console.log(
+    `\nApprove: npm run feature -- ${feature} --resume --approve\nOr ask for changes: npm run feature -- ${feature} --resume --revise "<changes>" [--from <stage>]`,
+  );
 }
 
 function appendInput(state: State, id: StageId, text: string): void {
@@ -363,7 +389,7 @@ async function main(): Promise<number> {
     console.error('--revise needs a description of the changes and cannot be combined with --approve.');
     return 1;
   }
-  const revisable = ORDER.slice(0, ORDER.indexOf(APPROVAL_CHECKPOINT) + 1);
+  const revisable = ORDER.slice(0, ORDER.indexOf(LAST_DESIGN_STAGE) + 1);
   if (values.from !== undefined && (values.revise === undefined || !isStageId(values.from) || !revisable.includes(values.from))) {
     console.error(`--from goes with --revise and names a design stage: ${revisable.join(', ')}.`);
     return 1;
@@ -391,9 +417,9 @@ async function main(): Promise<number> {
   const cfg = runnerConfig(values.model);
 
   if (values.revise !== undefined) {
-    const from = values.from ?? (state.status === 'awaiting-approval' ? APPROVAL_CHECKPOINT : undefined);
+    const from = values.from ?? (state.status === 'awaiting-approval' ? state.awaitingCheckpoint : undefined);
     if (state.status === 'done' || from === undefined || !isStageId(from)) {
-      console.error(state.status === 'done' ? `Feature "${feature}" is done; start a new feature instead.` : 'Outside the architecture approval, --revise needs --from <stage>.');
+      console.error(state.status === 'done' ? `Feature "${feature}" is done; start a new feature instead.` : 'Outside an approval, --revise needs --from <stage>.');
       return 1;
     }
     reviseFrom(state, from, values.revise, log);
@@ -403,14 +429,17 @@ async function main(): Promise<number> {
     case 'done':
       console.log(`Feature "${feature}" is already done.`);
       return 0;
-    case 'awaiting-approval':
+    case 'awaiting-approval': {
+      const checkpoint = state.awaitingCheckpoint ?? pendingCheckpoint(state.queue[0], state.approved);
       if (!values.approve) {
-        console.log(`Waiting for architecture approval: review docs/features/${feature}/architecture.md, then run with --resume --approve.`);
+        if (checkpoint) printApprovalRequest(feature, checkpoint);
         return 2;
       }
-      state.architectureApproved = true;
-      log('architecture-approved');
+      if (checkpoint && !state.approved.includes(checkpoint)) state.approved.push(checkpoint);
+      state.awaitingCheckpoint = undefined;
+      log('approved', { stage: checkpoint });
       break;
+    }
     case 'awaiting-answer': {
       const answers = readAnswers(feature);
       if (!answers) {
@@ -428,7 +457,7 @@ async function main(): Promise<number> {
       }
       break;
   }
-  if (values.auto) state.architectureApproved = true;
+  if (values.auto) state.approved = [...APPROVAL_CHECKPOINTS];
   state.status = 'running';
   state.haltReason = undefined;
   saveState(REPO_ROOT, state);
@@ -438,11 +467,13 @@ async function main(): Promise<number> {
   while (state.queue.length > 0) {
     const id = state.queue[0];
 
-    if (ORDER.indexOf(id) > ORDER.indexOf(APPROVAL_CHECKPOINT) && !state.architectureApproved) {
+    const checkpoint = pendingCheckpoint(id, state.approved);
+    if (checkpoint) {
       state.status = 'awaiting-approval';
+      state.awaitingCheckpoint = checkpoint;
       saveState(REPO_ROOT, state);
-      log('awaiting-approval', { artifact: `docs/features/${feature}/architecture.md` });
-      console.log(`\nReview docs/features/${feature}/architecture.md, then run: npm run feature -- ${feature} --resume --approve`);
+      log('awaiting-approval', { stage: checkpoint, artifact: `docs/features/${feature}/${stage(checkpoint).artifact}` });
+      printApprovalRequest(feature, checkpoint);
       return 2;
     }
 
@@ -454,7 +485,11 @@ async function main(): Promise<number> {
     if (values.commit && meta.status !== 'BLOCKED' && commitStage(REPO_ROOT, feature, id, state.iteration)) {
       log('committed', { stage: id });
     }
-    if (id === APPROVAL_CHECKPOINT && meta.status === 'DONE') state.architectureApproved = values.auto;
+    // A checkpoint stage that ran again needs a fresh approval (unless --auto).
+    if (APPROVAL_CHECKPOINTS.includes(id) && meta.status === 'DONE') {
+      state.approved = state.approved.filter((c) => c !== id);
+      if (values.auto) state.approved.push(id);
+    }
 
     const decision = route(id, outcome, state.queue.slice(1));
     switch (decision.kind) {
