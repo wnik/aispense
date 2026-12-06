@@ -19,3 +19,13 @@
 {"ts":"2026-12-05T21:13:54.432Z","event":"session-start","stage":"plan","sessionId":"45952c26-f09f-47b9-bde5-01231491263e"}
 {"ts":"2026-12-05T22:46:53.608Z","event":"session-end","stage":"plan","sessionId":"45952c26-f09f-47b9-bde5-01231491263e","endedBy":"completed","percent":28,"costUsd":0.6957502}
 {"ts":"2026-12-05T22:46:53.612Z","event":"stage-finished","stage":"plan","status":"DONE"}
+{"ts":"2026-12-05T22:46:53.669Z","event":"committed","stage":"plan"}
+{"ts":"2026-12-05T22:46:53.670Z","event":"session-begin","stage":"matrix","agent":"matrix-builder","iteration":0}
+{"ts":"2026-12-05T22:46:54.155Z","event":"session-start","stage":"matrix","sessionId":"91fe35a1-5ee2-4bf3-84fb-3a5eb7b4decf"}
+{"ts":"2026-12-05T23:15:16.500Z","event":"session-end","stage":"matrix","sessionId":"91fe35a1-5ee2-4bf3-84fb-3a5eb7b4decf","endedBy":"completed","percent":0,"costUsd":0.21060859999999998,"accountError":"rate_limit: You've hit your 5-hour limit · resets 1:40am (Europe/Warsaw)"}
+{"ts":"2026-12-05T23:15:16.502Z","event":"halted","reason":"The Claude account stopped the session (rate_limit: You've hit your 5-hour limit · resets 1:40am (Europe/Warsaw)). Run --resume once that is resolved, e.g. after the usage limit resets."}
+{"ts":"2026-12-06T11:44:10.976Z","event":"branch","branch":"feature/document-upload"}
+{"ts":"2026-12-06T11:44:10.979Z","event":"session-begin","stage":"matrix","agent":"matrix-builder","iteration":0}
+{"ts":"2026-12-06T11:44:12.228Z","event":"session-start","stage":"matrix","sessionId":"833b4003-a70e-4aee-a108-d50506434790"}
+{"ts":"2026-12-06T11:46:13.613Z","event":"session-end","stage":"matrix","sessionId":"833b4003-a70e-4aee-a108-d50506434790","endedBy":"completed","percent":29,"costUsd":0.46863889999999997}
+{"ts":"2026-12-06T11:46:13.616Z","event":"stage-finished","stage":"matrix","status":"DONE"}

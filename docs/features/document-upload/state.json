@@ -3,10 +3,9 @@
   "task": "Let a signed-in user upload receipts, invoices and bills and record each as an expense. (1) Upload: a document file (JPEG, PNG or PDF, at most 10 MB, type checked by content, not only by name) with its kind (receipt, invoice or bill). (2) Expense details entered by the user in an accessible form: amount (decimal, greater than 0, two decimal places), currency (ISO 4217 code, default PLN), date of the expense (not in the future), vendor name, and a category from a fixed list (for example groceries, restaurants, transport, utilities, housing, health, entertainment, shopping, other). (3) A Documents page, added to the app navigation, listing the user's expenses newest first with pagination, with loading, empty and error states; each entry shows date, vendor, category, amount with currency, and the document kind. (4) View or download the stored file, edit the expense details, and delete an expense with its file (with confirmation). (5) Users only ever see and change their own documents (an attempt on another user's document is 404). Files are stored outside the web root behind a storage port, with a filesystem adapter on a Docker volume in dev and prod; the database keeps the metadata. REST endpoints described in the OpenAPI spec, as AGENTS.md requires. AI or OCR extraction is out of scope.",
   "repoContext": "Roadmap, built as features in order: 1) app-shell (done): design system in SCSS, sign-in, layout, dashboard shell with APP_PAGES navigation; 2) rest-api (done): REST endpoints POST /api/sessions, DELETE /api/sessions/current, GET /api/users/me, OpenAPI 3.1 spec and Swagger UI in dev; 3) document-upload (this run); 4) expense-insights: dashboard charts of the expenses, built later on the data this feature stores. The UI name is aispense. Do not build feature 4 in this run.",
   "createdAt": "2026-12-05T21:07:22.618Z",
-  "updatedAt": "2026-12-05T22:46:53.611Z",
+  "updatedAt": "2026-12-06T11:46:13.615Z",
   "status": "running",
   "queue": [
-    "plan",
     "matrix",
     "architecture",
     "be",
@@ -26,7 +25,7 @@
   "handoffCount": {
     "research": 1
   },
-  "totalCostUsd": 1.9276312000000002,
+  "totalCostUsd": 2.6068787,
   "history": [
     {
       "stage": "research",
@@ -80,6 +79,28 @@
         }
       ],
       "finishedAt": "2026-12-05T22:46:53.611Z",
+      "outcome": "DONE"
+    },
+    {
+      "stage": "matrix",
+      "agent": "matrix-builder",
+      "iteration": 0,
+      "startedAt": "2026-12-05T22:46:53.670Z",
+      "sessions": [
+        {
+          "sessionId": "91fe35a1-5ee2-4bf3-84fb-3a5eb7b4decf",
+          "endedBy": "completed",
+          "contextPercent": 0,
+          "costUsd": 0.21060859999999998
+        },
+        {
+          "sessionId": "833b4003-a70e-4aee-a108-d50506434790",
+          "endedBy": "completed",
+          "contextPercent": 29,
+          "costUsd": 0.46863889999999997
+        }
+      ],
+      "finishedAt": "2026-12-06T11:46:13.615Z",
       "outcome": "DONE"
     }
   ]
