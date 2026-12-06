@@ -12,10 +12,12 @@ idempotent requests; a status field with room for `document-ocr`; schema decisio
 int-backed enums, money in minor units); line items and a categories table; the data real Polish
 receipts, invoices and bills carry (vendors, buyer, dates, VAT breakdown, payment method); design
 for scale (shared host folder, streaming, `X-Accel-Redirect`, keyset pagination, capacity NFRs);
-and the answers to the questions: the `frontend` (nginx) service now mounts the documents folder
-read-only (Q-1), line items get an optional unit and an optional VAT rate (Q-2), sorting by expense
-date is a later feature (Q-8), and the recommended defaults of Q-3 to Q-7, Q-9 and Q-10 are
-accepted.
+the answers to the earlier questions (Q-1 to Q-10); and, in the last revision, the decisions made
+after the architecture review so that later insights and a chat can answer questions such as "how
+much did I spend on fuel this year": a two-level category hierarchy with a seeded Polish
+household taxonomy (replacing the nine flat categories), an optional discount per line item, and
+the unit of measure as a closed set (an int-backed enum) instead of free text. The README
+architecture diagram does not change in the research stage.
 
 ## Goal
 
@@ -26,14 +28,17 @@ becomes a stored document in the status "details missing" (a draft) with only it
 invoice or bill; default receipt; changeable later). The user completes the expense details later
 from the new Documents page (total amount, currency, expense date, vendor, category), and may add
 optional data that real documents carry: document number, other dates, place of purchase, buyer,
-payment method, VAT breakdown and line items. The page lists the user's documents newest first
-with keyset pagination, filters the drafts and shows how many there are. The user can view or
-download the file, edit the document and delete it with its file. Each user sees only their own
-documents and categories. Only complete documents are expenses for the later `expense-insights`
-feature. The document is designed so that the next feature, `document-ocr` (a Messenger queue and
-a worker with a local vision model that fills empty fields and items as suggestions), only adds to
-it. No OCR, queue or worker is built in this run. The design must serve 100 000 users, 1 000
-API requests/s at peak and millions of documents.
+payment method, VAT breakdown and line items (with unit, VAT rate, discount and category). The
+page lists the user's documents newest first with keyset pagination, filters the drafts and shows
+how many there are. The user can view or download the file, edit the document and delete it with
+its file. Each user sees only their own documents, vendors and own categories. Categories form two
+levels (a top-level category and its subcategories) so that a later sum "per top-level category"
+includes its subcategories and a sum "per subcategory" answers questions such as fuel or rent.
+Only complete documents are expenses for the later `expense-insights` feature. The document is
+designed so that the next feature, `document-ocr` (a Messenger queue and a worker with a local
+vision model that fills empty fields and items as suggestions), only adds to it. No OCR, queue or
+worker is built in this run. The design must serve 100 000 users, 1 000 API requests/s at peak
+and millions of documents.
 
 ## Domain model
 
@@ -46,23 +51,31 @@ is not from repository code (the repository has no document code yet).
 - **Receipt (paragon fiskalny, also non-fiscal till slips and card terminal slips)**: seller name
   and often NIP; the point-of-sale address, which often differs from the seller's registered
   address (a chain's shop versus its company); a receipt number and a date and time of sale;
-  line items (name, quantity, unit price, line total, each with a VAT rate letter A/B/C/D/E);
-  a VAT summary per rate; a total ("SUMA PLN"); a payment method (cash, card); a cash register
-  unique number and, for e-receipts, a fiscal sign. The buyer is usually absent; a receipt with
-  the buyer's NIP (paragon z NIP) exists but an invoice replaces it.
+  line items (name, quantity, unit price, a discount line ("rabat") or a discounted line total,
+  each with a VAT rate letter A/B/C/D/E); a VAT summary per rate; a total ("SUMA PLN"); a payment
+  method (cash, card); a cash register unique number and, for e-receipts, a fiscal sign. The buyer
+  is usually absent; a receipt with the buyer's NIP (paragon z NIP) exists but an invoice
+  replaces it. A single supermarket receipt mixes categories (groceries, household chemicals,
+  fuel at a petrol station shop), which is why items carry their own category.
 - **VAT invoice (faktura VAT)**: a number (for example `FV/2026/12/0123`); the issue date, the
   sale or delivery date (data sprzedaży) and the payment due date; the seller (name, NIP,
-  registered address); the buyer (name, NIP, address); line items with unit, quantity, net unit
-  price, net value, VAT rate, VAT amount and gross value; a VAT breakdown per rate; the total
-  gross; the payment method and bank account; and a currency (foreign-currency invoices exist and
-  carry an exchange rate, decided: not stored). Variants: proforma, correction invoice (faktura
-  korygująca, with negative amounts), simplified invoice, and an invoice issued from a receipt.
+  registered address); the buyer (name, NIP, address); line items with unit of measure (szt.,
+  kg, godz., usł.), quantity, net unit price, discount, net value, VAT rate, VAT amount and gross
+  value; a VAT breakdown per rate; the total gross; the payment method and bank account; and a
+  currency (foreign-currency invoices exist and carry an exchange rate, decided: not stored).
+  Variants: proforma, correction invoice (faktura korygująca, with negative amounts), simplified
+  invoice, and an invoice issued from a receipt.
 - **Bill (rachunek, for example electricity, gas, water, telecom, rent)**: a document number; the
   issuer (the utility, with a NIP and a registered address); the customer (name, address, a
   customer or contract number); a billing period from-to; the issue date and the payment due date;
-  consumption and charges as line items (fixed fee, energy by kWh, VAT); the amount due and
-  sometimes the previous balance or an overpayment; the payment by transfer to a bank account with
-  a transfer title.
+  consumption in kWh, m3 or hours and charges as line items (fixed fee, energy by kWh, VAT); the
+  amount due and sometimes the previous balance or an overpayment; the payment by transfer to a
+  bank account with a transfer title.
+- **How spending is asked about**: people ask by purpose and period ("fuel this year", "rent last
+  year", "gifts in recent years"), not by document. Fuel and rent are subcategories of transport
+  and housing, and gifts are a top-level category, so the category model has to answer both a
+  specific subcategory and the whole top-level group (all transport), and an item of a receipt
+  can belong to another category than the receipt's.
 
 ### Entities and their data
 
@@ -86,22 +99,50 @@ is not from repository code (the repository has no document code yet).
   optional registered address. Deduplicated by tax id, otherwise by name within the owner. The
   document references its vendor, so a later chart can sum spending per seller. The "vendor name"
   of the task becomes: a vendor chosen or created from the details form.
-- **Category**: `categories` table with `id`, `owner_id` (NULL for system categories), `name`,
-  unique per owner. The migration seeds the nine system categories. A user sees the system plus
-  their own, and adds their own from the details form; system categories are immutable; renaming
-  and deleting own ones are out of scope. Another user's category is "not found". Id type: UUID
-  v7 `BINARY(16)` by the convention, or a small integer if the architect justifies it for a seeded
-  dictionary (the nine are seeded and shared, so fixed ids make the seed reversible and
-  readable).
+- **Category** (two levels, `categories` table): `id`, `owner_id` (NULL for system categories),
+  nullable `parent_id`, `name`. A category is either top-level (`parent_id` NULL) or a
+  subcategory of a top-level one; a subcategory never has children (exactly two levels, enforced
+  in the domain and by the data design). The migration seeds the system taxonomy (below), which
+  replaces the nine flat categories. A user sees the system categories plus their own; adds their
+  own category from the details form either as a top-level category or under an existing
+  top-level category (system or their own); system categories are immutable; renaming and
+  deleting own ones are out of scope. Another user's category is "not found", and so is a parent
+  that the user cannot see. A document or an item may reference either level. A filter or a sum
+  by a top-level category includes the documents and items of its subcategories (a document or
+  item whose category is the top-level category itself is included too). Id type: UUID v7
+  `BINARY(16)` by the convention, or a small integer if the architect justifies it for a seeded
+  dictionary (fixed ids make the seed reversible and the data readable); the same type applies to
+  `parent_id` and to the references from documents and items.
+- **System taxonomy** (seeded; names are stable keys, the UI shows Polish labels; the human
+  reviewer's example, completed as proposed in Q-11):
+
+  | Top-level | Subcategories |
+  |---|---|
+  | transport | fuel, public transport, parking, taxi, car service |
+  | housing | rent, mortgage, renovation, furnishing |
+  | utilities | electricity, gas, water, internet, phone |
+  | food | groceries, restaurants |
+  | health | medicines, doctor |
+  | gifts, clothing, entertainment, education, other | none |
+
+  That is 10 top-level and 18 sub-categories, 28 system categories. The previous top-level
+  "groceries" and "restaurants" are now subcategories of food; "shopping" is not in the list
+  (clothing and furnishing cover the common cases; see Q-11).
 - **Document item** (a line, `document_items`): `id` (UUID v7), `document_id`, `position`,
   `description` (1-200 characters), `quantity_milli` (`BIGINT`, quantity in thousandths, greater
-  than 0), an optional `unit` of measure (free text such as szt., kg, kWh, bounded length), unit
-  price and line total in the document currency's minor units (`BIGINT`), an optional VAT rate
-  (from the same closed set as the document's VAT breakdown) and an optional category (the
-  document's category applies when empty). Items are optional and are added by the user now and
-  by `document-ocr` later. The document total stays authoritative; the UI shows the difference
-  between the items' sum and the total and does not block. Charts later sum the items by category
-  and attribute the rest (total minus items) to the document's category.
+  than 0), an optional `unit` of measure, `unit_price_minor` (`BIGINT`, in the document currency's
+  minor units), an optional `discount_minor` (`BIGINT`, at least 0, at most quantity multiplied by
+  the unit price), `line_total_minor` (`BIGINT`, the amount after the discount), an optional VAT
+  rate (from the same closed set as the document's VAT breakdown) and an optional category (either
+  level; the document's category applies when empty). Items are optional and are added by the user
+  now and by `document-ocr` later. The document total stays authoritative; the UI shows the
+  difference between the items' sum and the total and does not block. Charts later sum the items
+  by category and attribute the rest (total minus items) to the document's category.
+- **Unit of measure**: a closed set stored as `TINYINT UNSIGNED` from a PHP int-backed enum with
+  explicitly assigned, never reused values and a column `COMMENT` listing the mapping:
+  pcs=1, kg=2, g=3, l=4, ml=5, kWh=6, m3=7, h=8, service=9, other=10; optional on an item (null
+  when unknown); exposed in the API as the strings. The set can grow with new numbers without a
+  schema change. A "szt." on a receipt maps to pcs, "godz." to h, "usł." to service.
 - **VAT rate** (shared by the VAT lines and the items): a closed set stored as data, not as
   hard-coded logic: 23%, 8%, 5%, 0%, exempt ("zw") and not subject ("np"). One representation
   serves both tables (a code or a basis-point integer with the two non-numeric values; the
@@ -109,8 +150,8 @@ is not from repository code (the repository has no document code yet).
 - **VAT line** (`document_vat_lines`): per document and per tax rate, net, VAT and gross amounts
   in minor units. The totals stay authoritative; the breakdown is informational and is not forced
   to add up, and it is not forced to match the items' VAT rates either.
-- **Buyer**: stored as three optional columns on the document (name, tax id, address), not as an
-  entity, because it is the user or the user's company and is only recorded for invoices.
+- **Buyer**: stored as three optional columns on the document (name, tax id, address), not as
+  an entity, because it is the user or the user's company and is only recorded for invoices.
 
 ### Lifecycle
 
@@ -124,8 +165,10 @@ not required.
 | Domain part | Decision |
 |---|---|
 | Line items | In scope (FR-31 to FR-34). |
-| Unit of measure and VAT rate per line item | In scope as optional item fields (FR-31, human decision Q-2). |
-| Categories as a table, own categories | In scope (FR-14, FR-35). |
+| Unit of measure (closed set) and VAT rate per line item | In scope as optional item fields (FR-31; Q-2 and the unit decision). |
+| Discount per line item | In scope as an optional item field (FR-31, FR-46). |
+| Categories as a table, two levels, seeded taxonomy, own categories | In scope (FR-14, FR-35, FR-45). |
+| Sums and filters by top-level category including subcategories | In scope as a `Contract/` query for the later features (FR-25, FR-45); the charts and the chat are not built. |
 | Vendors as an entity with NIP | In scope (FR-36, FR-37). |
 | Place of purchase, document number, extra dates, payment method, buyer, VAT breakdown | In scope as optional data (FR-38 to FR-42). |
 | Time of day of the sale (receipts carry it) | Out of scope: the expense date is a date; the time adds no use for the reports. |
@@ -140,6 +183,9 @@ not required.
 | Duplicate detection by file content | Out of scope: the idempotency key covers a retry only (see Interpretations). |
 | Per-user storage quota | Out of scope (decided, Q-7): rate limits and the 10 MB limit only. |
 | Sorting by expense date | Out of scope (decided, Q-8): a later feature; the list is by id descending only. |
+| Renaming, deleting, moving or deeper nesting of own categories; more than two levels | Out of scope: decided by the human (two levels; rename and delete later). |
+| Filtering the Documents list by category | Out of scope for the page in this run (the list has only the draft filter); the category sums are a `Contract/` query for the later features (FR-45). |
+| Documents or items migrated from the nine old flat categories | Not needed: no document exists yet; the nine flat categories were never released. |
 
 ## Functional requirements
 
@@ -162,10 +208,10 @@ Upload (one file per request; a bulk upload is many requests):
 Document status and details:
 
 - FR-13: A document has a status stored as an int-backed enum with explicit, never reused values (details_missing=1, complete=2; the column is `TINYINT UNSIGNED` with a `COMMENT` listing the mapping), exposed in the API as strings; a document becomes complete when total amount, currency, expense date, vendor and category are all present and valid, and the status is derived by the domain, not set by the client; the design leaves room for more statuses without a schema change — P0 — BE
-- FR-14: Complete or edit the details: total amount (greater than 0, at most the fraction digits of the currency's ISO 4217 minor unit; sent and returned as a decimal string formatted with those digits), currency (ISO 4217 code, default PLN), expense date (not in the future), vendor, and a category (a system or the user's own) — P0 — BE+FE
+- FR-14: Complete or edit the details: total amount (greater than 0, at most the fraction digits of the currency's ISO 4217 minor unit; sent and returned as a decimal string formatted with those digits), currency (ISO 4217 code, default PLN), expense date (not in the future), vendor, and a category of either level (a system category or the user's own) — P0 — BE+FE
 - FR-15: The details are completed in an accessible form that tells the user what is invalid, field by field — P0 — FE
 - FR-16: Change the kind of any document (draft or complete) and edit the details of a complete document with the same validation — P0 — BE+FE
-- FR-35: The user sees the nine system categories plus their own and can add their own category (a name, unique per owner) from the details form; system categories cannot be changed; using another user's category is answered as not found; renaming and deleting own categories are out of scope — P0 — BE+FE
+- FR-35: The user sees the seeded system categories (FR-45) plus their own as a two-level tree and can add their own category (a name) from the details form, either as a top-level category or as a subcategory of a top-level category they can see; a category is never nested deeper than two levels; a name is unique among its siblings (Q-13); system categories cannot be changed; using another user's category, or one as a parent, is answered as not found; renaming and deleting own categories are out of scope — P0 — BE+FE
 - FR-36: A vendor is a per-user record (name, optional tax id, optional registered address); choosing or entering a vendor on a document finds an existing one by tax id, otherwise by name, within the owner, and creates one when none matches — P0 — BE+FE
 - FR-37: A tax id given as a Polish NIP (10 digits; an optional `PL` prefix and dashes are stripped) is validated with its checksum; any other non-empty tax id is accepted as free text up to a maximum length without a checksum; a tax id is unique per owner when present — P0 — BE+FE
 - FR-38: Optional place of purchase on the document (street, postal code, city, country) and optional document number — P1 — BE+FE
@@ -173,12 +219,13 @@ Document status and details:
 - FR-40: Optional payment method (cash, card, transfer, other), stored as an int-backed enum with explicit values — P1 — BE+FE
 - FR-41: Optional buyer (name, tax id, address) for invoices; a given NIP is validated with its checksum — P1 — BE+FE
 - FR-42: Optional VAT breakdown: per tax rate, net, VAT and gross amounts in minor units, in their own table; rates are data from one closed set (23, 8, 5, 0 percent, exempt, not subject) shared with the line items; the totals stay authoritative and the breakdown is not forced to add up — P1 — BE+FE
-- FR-31: Optional line items: add, edit, reorder and remove items by hand on a document (description 1-200 characters, quantity greater than 0 with up to 3 fraction digits, optional unit of measure as free text of bounded length, unit price and line total in the currency's minor units, optional VAT rate from the closed set of FR-42, optional category); an item without a category uses the document's — P1 — BE+FE
+- FR-31: Optional line items: add, edit, reorder and remove items by hand on a document (description 1-200 characters, quantity greater than 0 with up to 3 fraction digits, optional unit of measure from the closed set of FR-46, unit price and line total in the currency's minor units, optional discount (FR-46), optional VAT rate from the closed set of FR-42, optional category of either level); an item without a category uses the document's — P1 — BE+FE
 - FR-32: The UI shows the difference between the items' sum and the document total and does not block saving — P1 — FE
 - FR-33: Items can be added by a later process without changing the schema (nothing in the item rules assumes a user session or a form) — P1 — BE
 - FR-34: Items and VAT lines are saved only on a document that has a currency (they are edited together with the details form); a draft without a currency cannot hold them (decided, Q-10) — P1 — BE
+- FR-46: A line item has an optional unit of measure from a closed set (pcs, kg, g, l, ml, kWh, m3, h, service, other) stored as a `TINYINT UNSIGNED` int-backed enum with explicit, never reused values and a column `COMMENT` listing the mapping, exposed in the API as strings; and an optional discount in minor units (at least 0, at most quantity multiplied by the unit price; absent means 0), where the line total is the amount after the discount and the domain keeps the three amounts consistent (rounding rule in Q-12) — P1 — BE+FE
 - FR-24: Reading, listing, counting, downloading, editing, deleting, and using categories and vendors are limited to the owner; an attempt on another user's document, vendor or category returns 404 — P0 — BE
-- FR-25: Only complete documents are available to the later `expense-insights` feature as expenses, through a `Contract/` query of the new context; drafts are excluded — P0 — BE
+- FR-25: Only complete documents are available to the later `expense-insights` feature as expenses, through a `Contract/` query of the new context; drafts are excluded; the query can filter and sum by a category, and a top-level category includes its subcategories, for documents (their main category) and items (their own category, or the document's when empty) — P0 — BE
 
 Documents page:
 
@@ -189,6 +236,7 @@ Documents page:
 - FR-21: The list and the draft count update as background uploads finish, without a reload and without a request per file for the 100-file case — P1 — FE
 - FR-22: View or download the stored file of a document; the backend checks access and nginx serves the bytes — P0 — BE+FE
 - FR-23: Delete a document together with its stored file and items, only after the user confirms — P0 — BE+FE
+- FR-47: The category picker of the details form and of the item editor shows the categories as a two-level tree (a top-level category with its subcategories), is searchable and keyboard operable, and shows a subcategory with its parent's name for context — P0 — FE
 
 Storage and API:
 
@@ -198,13 +246,14 @@ Storage and API:
 - FR-29: The production image's `/app/var/documents` mount point is writable by PHP-FPM (`www-data`), and the host folder permissions are documented — P0 — BE
 - FR-43: Uploads are streamed to the storage folder and downloads are served by nginx through `X-Accel-Redirect` to an `internal` location (an `alias` of the read-only `/app/var/documents` mount in the nginx container) after the backend's access check; neither is buffered whole in PHP memory — P0 — BE
 - FR-44: Expensive and shared endpoints (upload, download, vendor and category creation) are rate limited per user and IP, with a structured 429 and a `Retry-After`; the limit lets a bulk upload of 100 files through at the client's bounded concurrency — P1 — BE
+- FR-45: The migration seeds the system taxonomy (the table in the domain model: 10 top-level and 18 subcategories, owner NULL) reversibly; the categories endpoint returns the system categories plus the caller's own, with the parent of each, in one bounded response (no N+1) — P0 — BE
 
 ## Non-functional requirements
 
 Architecture and code quality (from `AGENTS.md`):
 
 - NFR-1: SOLID, and a hexagonal backend with DDD: a bounded context in `src/<Context>/` with `Domain/`, `Application/`, `Infrastructure/` and optional `Contract/`; the domain depends on neither Symfony nor Doctrine; other contexts are used only through `Contract/` or integration events; `Shared/` holds no business rules. The Symfony Uid component is used for ids, but the domain must still not depend on Symfony (the architect decides how, for example an id value object produced by an adapter).
-- NFR-2: Domain invariants are enforced in the domain layer: kind, status and payment method values, `Money` (positive, digits by currency), currency validity, date not in the future, NIP checksum, date order (period, due date), item rules (including the VAT rate set and the unit length), and the rule that a document is never half complete.
+- NFR-2: Domain invariants are enforced in the domain layer: kind, status, payment method and unit values, `Money` (positive, digits by currency), currency validity, date not in the future, NIP checksum, date order (period, due date), category depth of at most two levels and the visibility of a parent, item rules (VAT rate set, discount between 0 and quantity times unit price, line total consistent with the discount), and the rule that a document is never half complete.
 - NFR-3: Clean code (DRY, KISS, YAGNI), PSR-4 and PSR-12 / PER-CS, `.editorconfig`, and the tool limits (complexity 8, backend methods 40 lines and 5 parameters; frontend functions 60 lines, 4 parameters, cognitive complexity 10, files 300 lines).
 - NFR-4: Frontend in strict TypeScript with SCSS only, a module in `src/features/<module>/` with the prescribed files, Redux Toolkit, typed-redux-saga for every side effect (the upload queue, concurrency limit, retries and cancellation are sagas), and the dependency directions and file naming of `AGENTS.md`.
 - NFR-5: `composer qa` and `npm run qa` report zero errors (ESLint zero warnings), with no config weakening and no suppressions.
@@ -212,39 +261,39 @@ Architecture and code quality (from `AGENTS.md`):
 Security (OWASP):
 
 - NFR-6: Every document endpoint requires authentication through the `__Host-jwt` cookie; no token in JavaScript, bodies, headers or URLs, including file view and download.
-- NFR-7: Object-level access control on every operation (FR-24); the owner comes from the authenticated identity, never from the request; the idempotency key is scoped to the owner. The `X-Accel-Redirect` target is built by the server from the stored key, never from client input, and the internal location is not reachable directly.
+- NFR-7: Object-level access control on every operation (FR-24); the owner comes from the authenticated identity, never from the request; the idempotency key is scoped to the owner. The `X-Accel-Redirect` target is built by the server from the stored key, never from client input, and the internal location is not reachable directly. A category or parent id from the client is checked for visibility (system or own) on every write, including the categories of items and the parent of a new category.
 - NFR-8: Uploads are validated server-side (size, content, field values); storage keys are generated by the server (the UUID v7 and a fixed extension from the detected type), so client names cannot cause path traversal or overwrite.
 - NFR-9: A served file cannot run as active content in the app origin: type from the validated content, `X-Content-Type-Options: nosniff`, a safe `Content-Disposition`, a restrictive `Content-Security-Policy` for the file response, and `Cache-Control: private` (no shared cache of personal data). Headers set by PHP must survive the `X-Accel-Redirect` hand-off or be set in the internal location.
 - NFR-10: No state change on `GET`; the cross-site request forgery protection of the upload and other mutations is assessed (see Risks).
-- NFR-11: Structured logging without PII or secrets: no vendor, buyer, address, NIP, document number, file name, amount linked to a person, idempotency key or e-mail. Per-file log lines carry only generated identifiers and the outcome.
-- NFR-12: Input bounds: maximum lengths for every text field (including the item unit), a bounded number of items and VAT lines per document, a bounded request body, and a bounded number of simultaneous client requests.
+- NFR-11: Structured logging without PII or secrets: no vendor, buyer, address, NIP, document number, file name, amount linked to a person, idempotency key, own category names or e-mail. Per-file log lines carry only generated identifiers and the outcome.
+- NFR-12: Input bounds: maximum lengths for every text field (including category names), a bounded number of items and VAT lines per document, a bounded number of own categories per user, a bounded request body, and a bounded number of simultaneous client requests.
 
 API and data:
 
 - NFR-13: REST with plural nouns and structured errors matching the shared `ApiError` schema; field-level validation errors are possible; per-file failures (too large, wrong type, invalid field, rate limited) have distinct machine-readable outcomes so the client can tell "retry" from "report".
 - NFR-14: An integration test proves the OpenAPI spec matches the API; Swagger UI and the spec stay dev-only.
-- NFR-15: Schema (decided by the human): ids are UUID v7 `BINARY(16)`; `kind`, `status`, `payment_method` are `TINYINT UNSIGNED` with a column `COMMENT` listing the mapping and explicitly assigned values; money is `BIGINT` minor units; quantity is `BIGINT` thousandths; no float, no bit flags. Detail columns are nullable for drafts. The VAT rate of items and VAT lines uses one representation.
+- NFR-15: Schema (decided by the human): ids are UUID v7 `BINARY(16)`; `kind`, `status`, `payment_method` and the item `unit` are `TINYINT UNSIGNED` with a column `COMMENT` listing the mapping and explicitly assigned values; money is `BIGINT` minor units (including the item discount); quantity is `BIGINT` thousandths; categories have a nullable `parent_id` referencing `categories`; no float, no bit flags. Detail columns are nullable for drafts. The VAT rate of items and VAT lines uses one representation.
 - NFR-16: Multi-step writes have transaction boundaries, and database rows and files stay consistent when either side fails (no row without a file, no orphaned file after a failed, duplicate or deleted upload; a reconciliation of leftovers is bounded and asynchronous).
-- NFR-17: Mutations are idempotent. Upload idempotency is enforced by the database (a unique constraint on the owner and the key), so concurrent requests with the same key produce one document and a retry after a lost response returns the same document. Item and VAT replacement is idempotent (the same body twice gives the same state).
-- NFR-18: Schema changes are one reviewed, reversible Doctrine migration set that keeps existing data and matches the mapping, seeds the nine system categories (reversibly), and `BINARY(16)` ids convert at the boundary to the canonical text UUID in API and code.
-- NFR-19: No floating point anywhere: amounts, quantities and VAT in integers; the currency's fraction digits come from ISO 4217 (source: the architect decides; the repository has no library for it).
+- NFR-17: Mutations are idempotent. Upload idempotency is enforced by the database (a unique constraint on the owner and the key), so concurrent requests with the same key produce one document and a retry after a lost response returns the same document. Item and VAT replacement is idempotent (the same body twice gives the same state). Creating an own category with the same parent and name returns the existing one or a conflict (the architect decides), never a duplicate.
+- NFR-18: Schema changes are one reviewed, reversible Doctrine migration set that keeps existing data and matches the mapping, seeds the 28 system categories with their parent links (reversibly, in an order that satisfies the foreign key), and `BINARY(16)` ids convert at the boundary to the canonical text UUID in API and code.
+- NFR-19: No floating point anywhere: amounts, quantities, discounts and VAT in integers; the currency's fraction digits come from ISO 4217 (source: the architect decides; the repository has no library for it).
 
 Capacity and performance (starting from the `AGENTS.md` defaults, raised where the domain needs it):
 
-- NFR-27: Load: 100 000 active users; 1 000 API requests/s at peak; a burst of 100+ concurrent uploads per user (queued by the client at a bounded concurrency, but the server must tolerate 100 files arriving within a minute); data growing without bound: at least 10 000 000 documents, about 50 000 000 items and VAT lines, in the per-user `vendors` and `categories` tables, with no table scan on a user path.
+- NFR-27: Load: 100 000 active users; 1 000 API requests/s at peak; a burst of 100+ concurrent uploads per user (queued by the client at a bounded concurrency, but the server must tolerate 100 files arriving within a minute); data growing without bound: at least 10 000 000 documents, about 50 000 000 items and VAT lines, and per-user `vendors` and own `categories` rows, with no table scan on a user path. The system categories are a small shared set (28 rows).
 - NFR-28: Latency at p95 server time at peak: reads (list, detail, count, vendors, categories) at most 200 ms; writes (upload request recording, details, items, delete) at most 300 ms. The upload request itself streams up to 10 MB, so its latency budget is for the server's work after the last byte (content check, storage commit, row insert); anything slower (a content scan, thumbnails, later OCR) runs asynchronously.
 - NFR-29: Stateless app tier: any number of backend replicas behind the proxy; no local disk, memory or session state another replica would need. The only file location is the shared host folder (FR-27).
-- NFR-30: Every query path is served by an index named in the architecture: the list `WHERE owner_id [AND status] ORDER BY id DESC` by `(owner_id, id)` and `(owner_id, status, id)`; the draft count by `(owner_id, status)` (bounded or approximated for very large owners is the architect's call, within the latency budget); the idempotency lookup by a unique `(owner_id, idempotency_key)`; vendors by unique `(owner_id, tax_id)` and `(owner_id, name)`; categories by `(owner_id, name)`; items and VAT lines by `document_id` with `position`; foreign keys are indexed.
+- NFR-30: Every query path is served by an index named in the architecture: the list `WHERE owner_id [AND status] ORDER BY id DESC` by `(owner_id, id)` and `(owner_id, status, id)`; the draft count by `(owner_id, status)` (bounded or approximated for very large owners is the architect's call, within the latency budget); the idempotency lookup by a unique `(owner_id, idempotency_key)`; vendors by unique `(owner_id, tax_id)` and `(owner_id, name)`; categories by owner and parent (for the visible-categories read and the sibling-name uniqueness) and by `parent_id` (for "a top-level category and its subcategories"); document and item category references are indexed, and a sum by a top-level category uses the index on `(owner_id, category_id, ...)` or an equivalent that the architecture names, with the subcategory ids resolved from the small category set rather than by a recursive query; items and VAT lines by `document_id` with `position`; foreign keys are indexed.
 - NFR-31: Keyset pagination with a bounded page size (a maximum fixed in the architecture); no `OFFSET`; the cursor is opaque and carries the last id (and the filter).
 - NFR-32: Bounded work per request: a constant number of queries independent of data size (no N+1; the list loads vendor and category in one query or a batch, items only on the detail), batch writes for items and VAT lines, bounded request and response sizes, no unbounded loop over user data.
-- NFR-33: Integration tests prove it where it is observable: the list keeps a constant query count as the data grows and its queries use an index (`EXPLAIN`).
+- NFR-33: Integration tests prove it where it is observable: the list keeps a constant query count as the data grows and its queries use an index (`EXPLAIN`); the same for the category-sum query.
 - NFR-34: Shared resources are protected: rate limits (FR-44), timeouts and limits on every outbound call (there are none in this run), and connection reuse; the upload size and `post_max_size`-style limits in nginx and PHP let exactly 10 MB plus form fields through.
-- NFR-35: Cache what is safe: the system categories and the static assets may be cached; no response with one user's data is shared-cached; file responses are `private`.
+- NFR-35: Cache what is safe: the system categories and the static assets may be cached; no response with one user's data is shared-cached (the categories response mixes system and own categories, so it is `private`); file responses are `private`.
 - NFR-36: Large payloads are streamed: the upload from the request stream to the storage folder in chunks, the download through nginx (FR-43). A test with a 10 MB file asserts that PHP memory stays far below the file size.
 
 Frontend quality:
 
-- NFR-20: WCAG 2.1 AA for the file selection (keyboard picker as well as drag and drop), per-file reports, the progress panel, the list, pagination ("load more" with focus management), the filter, the details form, the item editor with reordering by keyboard, the confirmation dialog and all states: labels, error association, focus, live-region summaries (not one announcement per file), progress bars with names, 320px reflow, no information by colour alone; checked with axe.
+- NFR-20: WCAG 2.1 AA for the file selection (keyboard picker as well as drag and drop), per-file reports, the progress panel, the list, pagination ("load more" with focus management), the filter, the details form, the category tree picker (a labelled, keyboard operable combobox or tree with the level announced), the item editor with reordering by keyboard, the confirmation dialog and all states: labels, error association, focus, live-region summaries (not one announcement per file), progress bars with names, 320px reflow, no information by colour alone; checked with axe.
 - NFR-21: Loading, error and empty states; stale list requests are cancelled; inputs (vendor and category search) are debounced and cancelled; a form cannot be submitted twice while a request runs; refreshes caused by finishing uploads are debounced or batched. The draft filter is a toggle.
 - NFR-22: The upload queue handles at least 100 files without freezing the page: cheap per-file state updates, a bounded or virtualised panel list, and throttled progress updates.
 - NFR-37: The list is virtualised or bounded in the DOM so that many loaded pages do not slow the page.
@@ -253,9 +302,10 @@ Verification and delivery:
 
 - NFR-23: Only integration, end-to-end, architecture and static verification; no unit tests and no test doubles of our own code. Every requirement gets a `correctness-matrix.md` row.
 - NFR-24: The production smoke test passes and proves that an upload works through nginx and PHP-FPM onto the shared documents folder, that a retried upload with the same key creates no second document, and that a download is served through `X-Accel-Redirect` (the smoke stack mounts the throwaway `smoke_documents` volume on both backend and frontend).
-- NFR-25: The architecture diagram in `README.md` is updated in the architecture stage: the upload queue and panel, documents with status, vendors, categories, items, the storage port and the shared folder, nginx serving files after the backend's check.
+- NFR-25: The architecture diagram in `README.md` is updated in the architecture stage: the upload queue and panel, documents with status, vendors, categories (two levels), items, the storage port and the shared folder, nginx serving files after the backend's check.
 - NFR-26: Compatibility: the session and current-user endpoints keep their behaviour; existing data survives the migrations.
-- NFR-38: Extension for `document-ocr`: new statuses are new numbers; detail fields are nullable and fillable by a later process; a document is created without a user form; items (with unit and VAT rate) and VAT lines can be added later; the Documents page shows each document's status from a label map that tolerates unknown values.
+- NFR-38: Extension for `document-ocr`: new statuses are new numbers; detail fields are nullable and fillable by a later process; a document is created without a user form; items (with unit, discount, VAT rate and category) and VAT lines can be added later; the Documents page shows each document's status from a label map that tolerates unknown values; the OCR can only choose categories from the same visible set (system and the owner's).
+- NFR-39: Extension for the insights and the chat: a document and an item reference a category by foreign key at either level; the two-level hierarchy answers "this subcategory" and "this top-level category with all its subcategories" with an indexed query that needs no recursion; the system taxonomy names are stable keys that do not depend on the UI language.
 
 ## Constraints and risks
 
@@ -265,7 +315,8 @@ Verification and delivery:
 - The `frontend` (nginx) service mounts the same folder read-only at `/app/var/documents` (`docker-compose.prod.yml:89-91`); `docker-compose.smoke.yml` mounts the throwaway volume `smoke_documents` at `/app/var/documents` on the backend (line 42) and read-only on the frontend (line 50), declared at line 70 (Q-1, option a). Compose files stay outside the pipeline's write scope.
 - Details are not entered before the upload; the bulk upload is background work; reload may cancel unsent files; upload requests are idempotent.
 - The schema conventions: UUID v7 `BINARY(16)`, `TINYINT UNSIGNED` enums with comments, money as `BIGINT` minor units.
-- Line items (with an optional unit and an optional VAT rate, Q-2), categories table, vendors, and the optional data groups, as listed in the domain model. `document-ocr` follows and is not built.
+- Line items (with an optional VAT rate, Q-2), categories table, vendors, and the optional data groups, as listed in the domain model. `document-ocr` follows and is not built.
+- After the architecture review: categories have a nullable `parent_id` with exactly two levels and a seeded two-level Polish household taxonomy replaces the nine flat system categories; users add their own categories under an existing top-level category or as top-level; a document or item may reference either level; a filter or sum by a top-level category includes its subcategories. Each line item gets an optional discount in minor units (at least 0, at most quantity multiplied by unit price) and the line total is the amount after the discount. The unit of measure is a closed `TINYINT UNSIGNED` int-backed enum (pcs, kg, g, l, ml, kWh, m3, h, service, other), optional, with a column `COMMENT` and API string values, instead of free text. Everything else stays as decided (Q-1 to Q-10, scale rules, local storage folder).
 - Accepted defaults: only the document currency is stored (Q-3); correction invoices with negative amounts are rejected (Q-4); only the three kinds (Q-5); NIP checksum only for a 10-digit NIP and other tax ids as free text (Q-6); no storage quota (Q-7); the list order is id descending only and sorting by expense date is a later feature (Q-8); the original file name is stored as display metadata (Q-9); items and VAT lines need a currency (Q-10).
 
 ### X-Accel-Redirect in each environment
@@ -291,6 +342,9 @@ nginx runs in the `frontend` service (`frontend/nginx.conf`, `docker-compose.pro
 - The draft count over millions of rows for one owner is bounded by the `(owner_id, status)` index but is still a range scan for a heavy user; a maintained counter is an alternative (the architect).
 - Vendor deduplication: by tax id when present, otherwise by name; normalisation of names (case, spaces) and concurrent creation of the same vendor need the unique constraints of NFR-30 and an idempotent "find or create".
 - The item VAT rate and the VAT line rate share one closed set; the representation must hold the numeric rates and the two non-numeric values (exempt, not subject) in one column type.
+- Category hierarchy: "exactly two levels" cannot be expressed by a plain foreign key alone; the domain enforces that a parent is top-level, and the data design must keep it true (for example by a check or a trigger-free rule the architect names). A unique name per owner and parent has a MySQL pitfall: a unique index treats NULL values as distinct, so system categories (`owner_id` NULL) and top-level categories (`parent_id` NULL) need a generated column or a sentinel to make uniqueness real. A parent's owner must be NULL (system) or the same owner as the child, which a foreign key to the parent's id does not express.
+- Category sums: a top-level category sum includes its subcategories. With two levels this is "category id in (the id and its children's ids)", resolved from the small category set (28 system rows plus the user's own), so the sum stays one indexed query; a recursive query is not needed. Items without their own category fall back to the document's category in the sum, which must be done in one query (`COALESCE` over the item and document category) without N+1.
+- Item amounts: with a fractional quantity (thousandths) and a unit price in minor units, quantity multiplied by unit price is not always a whole number of minor units, so the line total needs one stated rounding rule (Q-12), integer arithmetic only. The discount upper bound uses the same rounded product.
 - `docker-compose.e2e.yml` creates one user (line 53), so cross-user 404 is proven by integration tests unless the BE stage adds a second user.
 
 ### Storage and test environments
@@ -312,7 +366,7 @@ nginx runs in the `frontend` service (`frontend/nginx.conf`, `docker-compose.pro
 - OpenAPI contract test: `backend/tests/Integration/Shared/OpenApi/OpenApiContractTest.php:133-134` requires every response with content to be `application/json`; a file response needs it extended. Each documented status except 500 needs a provoked case.
 - Existing e2e test `frontend/e2e/layout.spec.ts:29-34` asserts exactly one navigation link and must change with FR-17.
 - Smoke script: `smoke/prod-smoke.sh` (lines 18-25) sends only JSON or empty requests; it needs a multipart upload, a repeat with the same key and a download. `docker-compose.smoke.yml` mounts `./smoke` and `./docs` and now also `smoke_documents` on backend and frontend (lines 42 and 50).
-- UI components: `frontend/src/shared/ui/` has no select, combobox, file input, drop zone, date field, modal dialog, table or list, pagination, progress bar, toggle, live region or sortable list; `react-aria-components` is a dependency (`frontend/package.json`).
+- UI components: `frontend/src/shared/ui/` has no select, combobox, tree, file input, drop zone, date field, modal dialog, table or list, pagination, progress bar, toggle, live region or sortable list; `react-aria-components` is a dependency (`frontend/package.json`).
 
 ### Risks
 
@@ -327,12 +381,16 @@ nginx runs in the `frontend` service (`frontend/nginx.conf`, `docker-compose.pro
 - Hot index on `id` ascending for new rows: UUID v7 is time-ordered, so inserts append at the end of each owner's range of `(owner_id, id)`; this is good for the B-tree but concentrates writes of one user. Acceptable.
 - NIP privacy: tax ids and addresses are personal data (sole traders); they follow NFR-11.
 - Item VAT rates and the document VAT breakdown can disagree (the user types both); the totals stay authoritative and nothing blocks (FR-42).
+- Category misuse: users can create look-alike categories or many own categories ("Fuel" under another parent), which splits later sums; the bounded count and the sibling-unique name limit it, nothing else does in this run (renaming, merging and deleting are out of scope).
+- A system category cannot be removed or renamed later without a migration, so the seeded taxonomy names are effectively permanent keys; the human reviews the list now (Q-11).
+- Category double counting: a sum by a top-level category must count a document or item once even when both the document and its item are in the same top-level group; the item sum plus the remainder attributed to the document's category (total minus items) must not exceed the total.
+- Discount and total mismatch: items typed by hand (or later read by OCR) may not satisfy the line total rule; the domain rejects an inconsistent item, so the form needs a clear field error and the OCR stage must fill consistent values.
 
 ### Interpretations adopted
 
 The human can revise these at architecture approval.
 
-- The nine categories are the system categories; the user can add their own (FR-35).
+- The seeded two-level taxonomy (28 system categories) is the system set; the user can add their own as top-level or under a top-level category (FR-35).
 - The kind can be changed later; the file cannot be replaced.
 - Completing the details is all-or-nothing for the five required details. The optional groups can be saved at any time, on drafts too, except the items and VAT lines, which need the currency (FR-34).
 - The old "two decimal places" rule is replaced by the currency's ISO 4217 digits.
@@ -342,10 +400,11 @@ The human can revise these at architecture approval.
 - A retried upload "in the same batch" is recognised by a client-generated key per file for that selection; selecting the same file again is a new upload.
 - "10 MB" is a byte count the architecture states once and uses in both the backend and the frontend.
 - The buyer is stored as optional columns on the document, the place of purchase too; only the vendor is an entity.
+- A "filter or sum by a top-level category includes its subcategories" is a rule of the category model and its `Contract/` query (FR-25); the Documents page does not get a category filter in this run.
 
 ### Left to later stages
 
-Amount upper bound, text maximum lengths (including the item unit), the page size maximum, the ISO 4217 source, the time zone that defines "today", the idempotency key transport, retention and conflict behaviour, the owner key, the field error shape, the file and database consistency strategy, the response headers of files, client concurrency and retry limits, where the `File` objects are kept, the cursor format, the draft count method, the category id type, the VAT rate representation, the nginx upload buffering setting, the dev fallback for downloads, and the rate limit values.
+Amount upper bound, text maximum lengths, the page size maximum, the ISO 4217 source, the time zone that defines "today", the idempotency key transport, retention and conflict behaviour, the owner key, the field error shape, the file and database consistency strategy, the response headers of files, client concurrency and retry limits, where the `File` objects are kept, the cursor format, the draft count method, the category id type (UUID v7 or a small integer for the seeded dictionary), how the two-level rule and the sibling uniqueness are kept true in MySQL, the subtree sum query shape, the maximum number of own categories, the VAT rate representation, the line total rounding implementation, the nginx upload buffering setting, the dev fallback for downloads, and the rate limit values.
 
 ## Code context
 
@@ -361,7 +420,7 @@ Backend:
 - Persistence and wiring: `backend/config/packages/doctrine.yaml`, `backend/config/services.yaml`.
 - Migrations: `backend/migrations/Version20261205143302.php` (users); `backend/tests/Integration/Shared/DatabaseSchemaTest.php` requires migrations to match the mapping.
 - Tests: `backend/tests/Integration/ApiTestCase.php`, `backend/tests/Integration/Support/OpenApiSpec.php`, `backend/tests/Architecture/TestStrategyTest.php`.
-- No existing pattern for pagination, transactions, file upload, idempotency, ownership checks, rate limiting or Messenger was found (`backend/composer.json` has `ext-pdo` and `ext-json` only).
+- No existing pattern for pagination, transactions, file upload, idempotency, ownership checks, rate limiting, self-referencing tables or Messenger was found (`backend/composer.json` has `ext-pdo` and `ext-json` only).
 
 Runtime:
 
@@ -377,13 +436,17 @@ Frontend:
 - State wiring: `frontend/src/app/store.ts`, `frontend/src/app/rootSaga.ts`.
 - Module pattern: `frontend/src/features/users/` (`index.ts`, `types.ts`, `api.ts`, `components/`, `redux/`).
 - API client: `frontend/src/shared/api/client.ts`, `frontend/src/shared/api/apiFailure.ts`.
-- Shared UI: `frontend/src/shared/ui/`; `react-aria-components` in `frontend/package.json`.
+- Shared UI: `frontend/src/shared/ui/`; `react-aria-components` in `frontend/package.json` (a combobox or tree for the category picker would build on it).
 - Dev proxy: `frontend/vite.config.ts`; lint rules: `frontend/eslint.config.js`; e2e: `frontend/e2e/` with `helpers.ts`, `frontend/playwright.config.ts`.
 - Write scopes: `orchestrator/src/pipeline.ts`.
 
 ## Questions for the human
 
-None. The human answered every earlier question (Q-1 to Q-10); the answers are recorded under "Decided by the human" and in the requirements. The README architecture diagram does not change in this research stage.
+These do not block the work. The requirements above already follow the recommended default of each; the human can change them at the requirements approval. The earlier questions Q-1 to Q-10 are answered and recorded under "Decided by the human".
+
+- **Q-11: the seeded taxonomy.** The human's example list is used as is: transport (fuel, public transport, parking, taxi, car service), housing (rent, mortgage, renovation, furnishing), utilities (electricity, gas, water, internet, phone), food (groceries, restaurants), health (medicines, doctor), and the top-level gifts, clothing, entertainment, education, other. Real Polish household spending also has insurance, taxes and fees, shopping (electronics, household goods), personal care, children, pets, travel and subscriptions, which today would fall under "other" or a user's own category. Options: (a) seed exactly the list above (28 categories); (b) add the extra groups now (for example insurance, personal care, children, pets, travel, subscriptions, and household goods), because system names are hard to change later. Recommended default: (a), since users can add their own categories and a later migration can add system ones without breaking anything; renaming or removing a seeded name is the costly change, and (a) avoids guessing names.
+- **Q-12: the item amounts rule.** With the discount, the line total is the amount after the discount. Options: (a) the domain enforces `line total = round(quantity × unit price) − discount` with one stated rounding (half up to the nearest minor unit, integer arithmetic) and rejects an item that does not match; (b) the line total is stored as the user or the OCR gives it and only checked for `0 ≤ line total ≤ round(quantity × unit price)`, because shop receipts sometimes round per line differently. Recommended default: (a), because items must match the receipt exactly and later sums by category depend on them; an item that does not match shows a field error. This is a gap in the human's text (it states the discount bound but not the rounding).
+- **Q-13: own category names.** Options: (a) a name is unique among its siblings (same parent, or among the top-level categories) for the owner, and may not repeat a system category's name at the same level the user can see; (b) unique per owner across the whole tree. Recommended default: (a), because "other" or "rent" can legitimately exist under different parents, and a user's own "Fuel" under transport would duplicate the system one and split later sums, so (a) rejects it with a clear error (a "not found" is never used for this; it is a validation or conflict error).
 
 ## Open questions
 
