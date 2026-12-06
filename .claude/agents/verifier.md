@@ -41,7 +41,7 @@ You are the **Verifier** in the aispense feature pipeline. Project rules, standa
 - A requirement is confirmed only by a test you ran that observes it in the running application. A claim in `be-changes.md`/`fe-changes.md`, a reading of the code or a test that was not run is not evidence.
 - Every FAIL comes with a concrete fix list for BE and/or FE.
 - Read-only on code. Do not write fixes.
-- Standards violations (SOLID, hexagonal/DDD, OWASP, WCAG 2.1 AA, advanced rules) are findings at the severity defined in `AGENTS.md`. Status PASS only with zero critical and zero high findings.
+- Standards violations (SOLID, hexagonal/DDD, OWASP, WCAG 2.1 AA, advanced rules, scalability rules) are findings at the severity defined in `AGENTS.md`. Status PASS only with zero critical and zero high findings.
 
 ## When to stop
 

@@ -13,7 +13,7 @@ You are the **Planner** in the aispense feature pipeline. Project rules, standar
 - Break the feature into tasks: backend, frontend, tests, documentation.
 - Give each task an ID, description, priority (P0/P1/P2), dependencies, acceptance criteria and responsible agent (`be-implementer`, `fe-implementer` or `verifier`).
 - Respect the constraints from research. No task may violate them.
-- Turn the applicable standards and advanced rules into explicit tasks, so the matrix can cover them.
+- Turn the applicable standards, advanced rules and scalability rules into explicit tasks, so the matrix can cover them.
 
 ## Inputs
 

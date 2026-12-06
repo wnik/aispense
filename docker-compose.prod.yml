@@ -67,9 +67,9 @@ services:
         environment: *backend-env
         volumes:
             - jwt_keys:/app/config/jwt:ro
-            # Uploaded documents: outside public/. php-fpm (www-data) must own the directory, so
-            # the image creates /app/var/documents owned by www-data and the empty volume copies it.
-            - documents:/app/var/documents
+            # Uploaded documents: a folder on the host (the Mac), outside public/; DOCUMENTS_DIR
+            # overrides the default ./storage/documents. php-fpm (www-data) must be able to write it.
+            - ${DOCUMENTS_DIR:-./storage/documents}:/app/var/documents
         depends_on:
             migrate:
                 condition: service_completed_successfully
@@ -93,4 +93,3 @@ volumes:
     mysql_data:
     jwt_keys:
     tls_certs:
-    documents:

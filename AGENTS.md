@@ -94,7 +94,7 @@ All reviews and gates use the same scale. Critical and high findings block a gat
 - **critical**: a security vulnerability, data loss or corruption, a broken P0 requirement,
   or the domain layer depending on Symfony or Doctrine.
 - **high**: a standards violation (SOLID, hexagonal/DDD, OWASP, WCAG 2.1 AA failure),
-  any advanced-rule violation below, a missing test for a P0/P1 requirement, a unit test
+  any advanced-rule or scalability-rule violation below, a missing test for a P0/P1 requirement, a unit test
   or a test double of our own code, a requirement without evidence, any error
   from a linter or static analyser, a weakened tool config or a new suppression, or a
   DRY/KISS violation in business logic (domain, application, reducers, sagas).
@@ -226,6 +226,44 @@ tests and no test doubles of our own code.
 - Domain invariants enforced in the domain layer.
 - Frontend: loading, error and empty states; pagination or virtualization; debounced and
   cancelled inputs.
+
+## Scalability and performance
+
+Every architecture is designed for heavy traffic from the start: of the designs that meet the
+requirements, choose the one that scales out and does the least work per request, and justify
+it in an ADR. Unless the research sets other targets as NFRs, design for:
+
+- **Load**: 100 000 active users, 1 000 API requests/s at peak, bursts of 100+ concurrent
+  uploads per user, and data that grows without bound (millions of rows per table).
+- **Latency budgets** (server time at p95, at peak load): reads ≤ 200 ms, writes ≤ 300 ms;
+  anything slower runs asynchronously.
+
+Rules:
+
+- **Stateless app tier**: any number of backend and worker replicas behind the proxy; no
+  local disk, memory or session state that another replica would need. Files go through a
+  storage port to one shared location: the host folder mounted at `/app/var/documents`
+  (`DOCUMENTS_DIR`, on the Mac by default `./storage/documents`), the same for every replica
+  and worker; never a container's own filesystem. The port keeps the adapter replaceable
+  (e.g. by S3) without changing the domain.
+- **Async heavy work**: uploads processing, OCR, AI calls, reports, e-mails and other slow or
+  retryable work go through a queue (Symfony Messenger) with idempotent handlers, retries and
+  a failure transport; the request only validates, records and enqueues.
+- **Large payloads are streamed**, never buffered whole in PHP memory: uploads streamed to the
+  storage folder, downloads served by nginx from that folder (`X-Accel-Redirect` to an
+  `internal` location, after the backend checks access) or streamed.
+- **Every query path is indexed**: each `WHERE`, `JOIN` and `ORDER BY` of a list or lookup is
+  served by an index named in the architecture; no full scans, no `OFFSET` deep pagination on
+  growing tables: use keyset (cursor) pagination with a bounded page size.
+- **Bounded work per request**: a constant number of queries per request regardless of data
+  size (no N+1), bounded request and response sizes, batch writes, no unbounded loops over
+  user data in a request.
+- **Cache what is safe to cache**: immutable or rarely changing data and static assets
+  (HTTP caching headers, hashed asset names); a cache never serves one user's data to another.
+- **Protect shared resources**: rate limits per user and IP on expensive and public
+  endpoints, timeouts and limits on every outbound call, connection reuse.
+- **Prove it where it is observable**: integration tests assert that list endpoints keep a
+  constant query count as data grows and that their queries use an index (`EXPLAIN`).
 
 ## Context handoff
 

@@ -57,8 +57,9 @@ services:
         volumes:
             - ./backend:/app
             - backend_vendor:/app/vendor
-            # Uploaded documents (receipts, invoices, bills): outside public/, kept across restarts.
-            - documents:/app/var/documents
+            # Uploaded documents (receipts, invoices, bills): a folder on the host (the Mac), outside
+            # public/ and git; DOCUMENTS_DIR overrides the default ./storage/documents.
+            - ${DOCUMENTS_DIR:-./storage/documents}:/app/var/documents
         ports:
             - "8000:8000"
         depends_on:
@@ -88,4 +89,3 @@ volumes:
     mysql_data:
     backend_vendor:
     frontend_node_modules:
-    documents:

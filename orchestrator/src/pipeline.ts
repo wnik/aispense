@@ -84,7 +84,7 @@ export const STAGES: readonly Stage[] = [
     agent: 'architect',
     artifact: 'architecture.md',
     kind: 'doc',
-    sections: ['Overview', 'Architecture diagram', 'Backend components', 'Frontend components', 'Data contracts', 'Data flow', 'Architectural decisions', 'Risks and mitigations'],
+    sections: ['Overview', 'Architecture diagram', 'Backend components', 'Frontend components', 'Data contracts', 'Data flow', 'Scalability and performance', 'Architectural decisions', 'Risks and mitigations'],
     writeScope: ['feature-docs', 'readme'],
   },
   {
