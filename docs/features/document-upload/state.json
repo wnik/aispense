@@ -1,11 +1,13 @@
 {
   "feature": "document-upload",
-  "task": "Let a signed-in user upload receipts, invoices and bills and record each as an expense. (1) Upload: a document file (JPEG, PNG or PDF, at most 10 MB, type checked by content, not only by name) with its kind (receipt, invoice or bill). (2) Expense details entered by the user in an accessible form: amount (decimal, greater than 0, two decimal places), currency (ISO 4217 code, default PLN), date of the expense (not in the future), vendor name, and a category from a fixed list (for example groceries, restaurants, transport, utilities, housing, health, entertainment, shopping, other). (3) A Documents page, added to the app navigation, listing the user's expenses newest first with pagination, with loading, empty and error states; each entry shows date, vendor, category, amount with currency, and the document kind. (4) View or download the stored file, edit the expense details, and delete an expense with its file (with confirmation). (5) Users only ever see and change their own documents (an attempt on another user's document is 404). Files are stored outside the web root behind a storage port, with a filesystem adapter on a Docker volume in dev and prod; the database keeps the metadata. REST endpoints described in the OpenAPI spec, as AGENTS.md requires. AI or OCR extraction is out of scope.",
+  "task": "Let a signed-in user upload receipts, invoices and bills and record each as an expense. (1) Upload: a document file (JPEG, PNG or PDF, at most 10 MB, type checked by content, not only by name) with its kind (receipt, invoice or bill). (2) Expense details entered by the user in an accessible form: amount (decimal, greater than 0, two decimal places), currency (ISO 4217 code, default PLN), date of the expense (not in the future), vendor name, and a category from a fixed list (for example groceries, restaurants, transport, utilities, housing, health, entertainment, shopping, other). (3) A Documents page, added to the app navigation, listing the user's expenses newest first with pagination, with loading, empty and error states; each entry shows date, vendor, category, amount with currency, and the document kind. (4) View or download the stored file, edit the expense details, and delete an expense with its file (with confirmation). (5) Users only ever see and change their own documents (an attempt on another user's document is 404). Files are stored outside the web root behind a storage port, with a filesystem adapter on a Docker volume in dev and prod; the database keeps the metadata. REST endpoints described in the OpenAPI spec, as AGENTS.md requires. AI or OCR extraction is out of scope.\n\nChanged by the human reviewer on 2026-12-06:\nBulk upload in the background. (1) The user can select many files at once (at least 100 in one selection, by file picker or drag and drop); each file keeps the existing limits (JPEG, PNG or PDF, at most 10 MB, type checked by content), and invalid files are reported one by one without stopping the others. (2) Uploads run in the background so the user never waits: a few files at a time with limited concurrency, progress per file, automatic retry of failed transfers, and a progress panel that stays visible while the user keeps using the app and navigating between pages; reloading or closing the tab may cancel files not yet sent, while files already uploaded stay stored. (3) Expense details are no longer entered before the upload: every uploaded file becomes a document in the state 'details missing' (a draft) with only its kind (receipt, invoice or bill, default receipt, changeable later). The user completes the details (amount, currency, date, vendor, category, same rules as before) later from the Documents page, which can filter documents that still need details and shows how many there are. Only documents with complete details are expenses for the later expense-insights feature. (4) Every upload request must be safe to retry (idempotent): a retried upload of the same file in the same batch must not create a duplicate document.",
   "repoContext": "Roadmap, built as features in order: 1) app-shell (done): design system in SCSS, sign-in, layout, dashboard shell with APP_PAGES navigation; 2) rest-api (done): REST endpoints POST /api/sessions, DELETE /api/sessions/current, GET /api/users/me, OpenAPI 3.1 spec and Swagger UI in dev; 3) document-upload (this run); 4) expense-insights: dashboard charts of the expenses, built later on the data this feature stores. The UI name is aispense. Do not build feature 4 in this run.",
   "createdAt": "2026-12-05T21:07:22.618Z",
-  "updatedAt": "2026-12-06T11:46:13.615Z",
+  "updatedAt": "2026-12-06T11:51:33.768Z",
   "status": "running",
   "queue": [
+    "research",
+    "plan",
     "matrix",
     "architecture",
     "be",
@@ -25,7 +27,7 @@
   "handoffCount": {
     "research": 1
   },
-  "totalCostUsd": 2.6068787,
+  "totalCostUsd": 2.9897454000000003,
   "history": [
     {
       "stage": "research",
@@ -101,6 +103,29 @@
         }
       ],
       "finishedAt": "2026-12-06T11:46:13.615Z",
+      "outcome": "DONE"
+    },
+    {
+      "stage": "architecture",
+      "agent": "architect",
+      "iteration": 0,
+      "startedAt": "2026-12-06T11:46:13.669Z",
+      "sessions": []
+    },
+    {
+      "stage": "research",
+      "agent": "researcher",
+      "iteration": 0,
+      "startedAt": "2026-12-06T11:49:40.985Z",
+      "sessions": [
+        {
+          "sessionId": "729cfa5f-1a75-4aa1-b784-82d9843a696b",
+          "endedBy": "completed",
+          "contextPercent": 27,
+          "costUsd": 0.3828667
+        }
+      ],
+      "finishedAt": "2026-12-06T11:51:33.768Z",
       "outcome": "DONE"
     }
   ]
