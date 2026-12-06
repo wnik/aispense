@@ -10,9 +10,12 @@ open_questions: 0
 Revised on 2026-12-06 after the human reviewer's changes: bulk background upload with drafts and
 idempotent requests; a status field with room for `document-ocr`; schema decisions (UUID v7,
 int-backed enums, money in minor units); line items and a categories table; the data real Polish
-receipts, invoices and bills carry (vendors, buyer, dates, VAT breakdown, payment method); and
-design for scale (shared host folder, streaming, `X-Accel-Redirect`, keyset pagination, capacity
-NFRs).
+receipts, invoices and bills carry (vendors, buyer, dates, VAT breakdown, payment method); design
+for scale (shared host folder, streaming, `X-Accel-Redirect`, keyset pagination, capacity NFRs);
+and the answers to the questions: the `frontend` (nginx) service now mounts the documents folder
+read-only (Q-1), line items get an optional unit and an optional VAT rate (Q-2), sorting by expense
+date is a later feature (Q-8), and the recommended defaults of Q-3 to Q-7, Q-9 and Q-10 are
+accepted.
 
 ## Goal
 
@@ -52,7 +55,7 @@ is not from repository code (the repository has no document code yet).
   registered address); the buyer (name, NIP, address); line items with unit, quantity, net unit
   price, net value, VAT rate, VAT amount and gross value; a VAT breakdown per rate; the total
   gross; the payment method and bank account; and a currency (foreign-currency invoices exist and
-  carry an exchange rate, see the questions). Variants: proforma, correction invoice (faktura
+  carry an exchange rate, decided: not stored). Variants: proforma, correction invoice (faktura
   korygująca, with negative amounts), simplified invoice, and an invoice issued from a receipt.
 - **Bill (rachunek, for example electricity, gas, water, telecom, rent)**: a document number; the
   issuer (the utility, with a NIP and a registered address); the customer (name, address, a
@@ -76,8 +79,8 @@ is not from repository code (the repository has no document code yet).
 - **Money**: a value object of a minor-unit integer (`BIGINT amount_minor`) and an ISO 4217
   currency; the fraction digits come from the currency (JPY 0, PLN and EUR 2, KWD and BHD 3). The
   amount is greater than 0 and has at most that many fraction digits. The API sends and receives
-  a decimal string with the currency's digits. No float anywhere. (A correction invoice has a
-  negative total; see the questions.)
+  a decimal string with the currency's digits. No float anywhere. A correction invoice (negative
+  total) is rejected (decided, Q-4).
 - **Vendor** (the seller; per user): `id` (UUID v7), owner, name, optional tax id (Polish NIP,
   10 digits, checksum `weights 6,5,7,2,3,4,5,6,7` modulo 11; unique per owner when present),
   optional registered address. Deduplicated by tax id, otherwise by name within the owner. The
@@ -92,18 +95,22 @@ is not from repository code (the repository has no document code yet).
   readable).
 - **Document item** (a line, `document_items`): `id` (UUID v7), `document_id`, `position`,
   `description` (1-200 characters), `quantity_milli` (`BIGINT`, quantity in thousandths, greater
-  than 0), unit price and line total in the document currency's minor units (`BIGINT`), optional
-  category (the document's category applies when empty). Items are optional and are added by the
-  user now and by `document-ocr` later. The document total stays authoritative; the UI shows the
-  difference between the items' sum and the total and does not block. Charts later sum the items
-  by category and attribute the rest (total minus items) to the document's category. Real lines
-  also carry a unit of measure and a VAT rate; see the questions.
+  than 0), an optional `unit` of measure (free text such as szt., kg, kWh, bounded length), unit
+  price and line total in the document currency's minor units (`BIGINT`), an optional VAT rate
+  (from the same closed set as the document's VAT breakdown) and an optional category (the
+  document's category applies when empty). Items are optional and are added by the user now and
+  by `document-ocr` later. The document total stays authoritative; the UI shows the difference
+  between the items' sum and the total and does not block. Charts later sum the items by category
+  and attribute the rest (total minus items) to the document's category.
+- **VAT rate** (shared by the VAT lines and the items): a closed set stored as data, not as
+  hard-coded logic: 23%, 8%, 5%, 0%, exempt ("zw") and not subject ("np"). One representation
+  serves both tables (a code or a basis-point integer with the two non-numeric values; the
+  architect decides), so the set can grow without a schema change in either table.
 - **VAT line** (`document_vat_lines`): per document and per tax rate, net, VAT and gross amounts
-  in minor units. The rate is data, stored as a code or a basis-point integer (23%, 8%, 5%, 0%,
-  exempt "zw", not subject "np"), not hard-coded logic. The totals stay authoritative; the
-  breakdown is informational and is not forced to add up.
-- **Buyer**: stored as three optional columns group on the document (name, tax id, address), not
-  as an entity, because it is the user or the user's company and is only recorded for invoices.
+  in minor units. The totals stay authoritative; the breakdown is informational and is not forced
+  to add up, and it is not forced to match the items' VAT rates either.
+- **Buyer**: stored as three optional columns on the document (name, tax id, address), not as an
+  entity, because it is the user or the user's company and is only recorded for invoices.
 
 ### Lifecycle
 
@@ -117,20 +124,22 @@ not required.
 | Domain part | Decision |
 |---|---|
 | Line items | In scope (FR-31 to FR-34). |
+| Unit of measure and VAT rate per line item | In scope as optional item fields (FR-31, human decision Q-2). |
 | Categories as a table, own categories | In scope (FR-14, FR-35). |
 | Vendors as an entity with NIP | In scope (FR-36, FR-37). |
 | Place of purchase, document number, extra dates, payment method, buyer, VAT breakdown | In scope as optional data (FR-38 to FR-42). |
 | Time of day of the sale (receipts carry it) | Out of scope: the expense date is a date; the time adds no use for the reports. |
 | Fiscal data (cash register number, fiscal sign, KSeF number) | Out of scope: not needed for expense reports; they can be added later as columns. |
 | Customer or contract number, bank account, consumption units of a bill | Out of scope: no feature uses them; the file keeps them. |
-| Unit of measure and VAT rate per line item | Question Q-2 (default: out of scope). |
-| Foreign currency, exchange rate, amount in PLN | Question Q-3. |
-| Correction invoices and negative amounts | Question Q-4. |
-| Proforma invoice, simplified invoice, other kinds | Question Q-5. |
-| Tax identifiers other than NIP (EU VAT numbers) | Question Q-6. |
+| Foreign currency, exchange rate, amount in PLN | Out of scope (decided, Q-3): only the document currency is stored. |
+| Correction invoices and negative amounts | Out of scope (decided, Q-4): rejected; the user records the corrected total as a new expense. |
+| Proforma invoice, simplified invoice, other kinds | Out of scope (decided, Q-5): the three kinds; the enum values leave room for more. |
+| Tax identifiers other than NIP (EU VAT numbers) | Decided (Q-6): checksum only for a 10-digit NIP; other values are free text (FR-37). |
 | Paid or unpaid state of an invoice or bill | Out of scope: payment tracking is another feature; the due date is recorded. |
 | Multiple files for one document (a multi-page scan) | Out of scope: one file per document, as the task states. |
 | Duplicate detection by file content | Out of scope: the idempotency key covers a retry only (see Interpretations). |
+| Per-user storage quota | Out of scope (decided, Q-7): rate limits and the 10 MB limit only. |
+| Sorting by expense date | Out of scope (decided, Q-8): a later feature; the list is by id descending only. |
 
 ## Functional requirements
 
@@ -158,23 +167,23 @@ Document status and details:
 - FR-16: Change the kind of any document (draft or complete) and edit the details of a complete document with the same validation — P0 — BE+FE
 - FR-35: The user sees the nine system categories plus their own and can add their own category (a name, unique per owner) from the details form; system categories cannot be changed; using another user's category is answered as not found; renaming and deleting own categories are out of scope — P0 — BE+FE
 - FR-36: A vendor is a per-user record (name, optional tax id, optional registered address); choosing or entering a vendor on a document finds an existing one by tax id, otherwise by name, within the owner, and creates one when none matches — P0 — BE+FE
-- FR-37: A tax id given as a Polish NIP is validated with its checksum; a tax id is unique per owner when present — P0 — BE+FE
+- FR-37: A tax id given as a Polish NIP (10 digits; an optional `PL` prefix and dashes are stripped) is validated with its checksum; any other non-empty tax id is accepted as free text up to a maximum length without a checksum; a tax id is unique per owner when present — P0 — BE+FE
 - FR-38: Optional place of purchase on the document (street, postal code, city, country) and optional document number — P1 — BE+FE
 - FR-39: Optional dates beyond the expense date: issue date, sale date, payment due date and billing period from-to (to not before from) — P1 — BE+FE
 - FR-40: Optional payment method (cash, card, transfer, other), stored as an int-backed enum with explicit values — P1 — BE+FE
 - FR-41: Optional buyer (name, tax id, address) for invoices; a given NIP is validated with its checksum — P1 — BE+FE
-- FR-42: Optional VAT breakdown: per tax rate, net, VAT and gross amounts in minor units, in their own table; rates are data (23, 8, 5, 0 percent, exempt, not subject); the totals stay authoritative and the breakdown is not forced to add up — P1 — BE+FE
-- FR-31: Optional line items: add, edit, reorder and remove items by hand on a document (description 1-200 characters, quantity greater than 0 with up to 3 fraction digits, unit price and line total in the currency's minor units, optional category); an item without a category uses the document's — P1 — BE+FE
+- FR-42: Optional VAT breakdown: per tax rate, net, VAT and gross amounts in minor units, in their own table; rates are data from one closed set (23, 8, 5, 0 percent, exempt, not subject) shared with the line items; the totals stay authoritative and the breakdown is not forced to add up — P1 — BE+FE
+- FR-31: Optional line items: add, edit, reorder and remove items by hand on a document (description 1-200 characters, quantity greater than 0 with up to 3 fraction digits, optional unit of measure as free text of bounded length, unit price and line total in the currency's minor units, optional VAT rate from the closed set of FR-42, optional category); an item without a category uses the document's — P1 — BE+FE
 - FR-32: The UI shows the difference between the items' sum and the document total and does not block saving — P1 — FE
 - FR-33: Items can be added by a later process without changing the schema (nothing in the item rules assumes a user session or a form) — P1 — BE
-- FR-34: A document without a currency or total yet (a draft) can hold items without prices only if the architect allows it; by default items are edited together with the details (see Interpretations) — P2 — BE
+- FR-34: Items and VAT lines are saved only on a document that has a currency (they are edited together with the details form); a draft without a currency cannot hold them (decided, Q-10) — P1 — BE
 - FR-24: Reading, listing, counting, downloading, editing, deleting, and using categories and vendors are limited to the owner; an attempt on another user's document, vendor or category returns 404 — P0 — BE
 - FR-25: Only complete documents are available to the later `expense-insights` feature as expenses, through a `Contract/` query of the new context; drafts are excluded — P0 — BE
 
 Documents page:
 
 - FR-17: A Documents page, reachable from the app navigation, lists the user's documents newest first (by id descending, which is creation order) with keyset (cursor) pagination — P0 — BE+FE
-- FR-18: Each entry shows its status; a complete entry shows date, vendor, category, amount with currency and kind; a draft entry shows that its details are missing, its kind and when it was uploaded, and offers a way to complete them — P0 — FE
+- FR-18: Each entry shows its status; a complete entry shows date, vendor, category, amount with currency and kind; a draft entry shows that its details are missing, its kind, its file name and when it was uploaded, and offers a way to complete them — P0 — FE
 - FR-19: The page can filter the drafts and shows how many there are (the count is of all the user's drafts, not of the loaded page) — P0 — BE+FE
 - FR-20: The page has loading, empty and error states, including an empty state for a filter that matches nothing — P0 — FE
 - FR-21: The list and the draft count update as background uploads finish, without a reload and without a request per file for the 100-file case — P1 — FE
@@ -187,7 +196,7 @@ Storage and API:
 - FR-27: The filesystem adapter writes to the shared host folder mounted at `/app/var/documents` (`DOCUMENTS_DIR`, default `./storage/documents`), the same for every replica and worker, never to a container's own filesystem; the location is configuration — P0 — BE
 - FR-28: Expose the operations as REST endpoints under `/api` (plural nouns, standard methods and status codes), described in the generated OpenAPI 3.1 spec — P0 — BE
 - FR-29: The production image's `/app/var/documents` mount point is writable by PHP-FPM (`www-data`), and the host folder permissions are documented — P0 — BE
-- FR-43: Uploads are streamed to the storage folder and downloads are served by nginx through `X-Accel-Redirect` to an `internal` location after the backend's access check; neither is buffered whole in PHP memory — P0 — BE
+- FR-43: Uploads are streamed to the storage folder and downloads are served by nginx through `X-Accel-Redirect` to an `internal` location (an `alias` of the read-only `/app/var/documents` mount in the nginx container) after the backend's access check; neither is buffered whole in PHP memory — P0 — BE
 - FR-44: Expensive and shared endpoints (upload, download, vendor and category creation) are rate limited per user and IP, with a structured 429 and a `Retry-After`; the limit lets a bulk upload of 100 files through at the client's bounded concurrency — P1 — BE
 
 ## Non-functional requirements
@@ -195,7 +204,7 @@ Storage and API:
 Architecture and code quality (from `AGENTS.md`):
 
 - NFR-1: SOLID, and a hexagonal backend with DDD: a bounded context in `src/<Context>/` with `Domain/`, `Application/`, `Infrastructure/` and optional `Contract/`; the domain depends on neither Symfony nor Doctrine; other contexts are used only through `Contract/` or integration events; `Shared/` holds no business rules. The Symfony Uid component is used for ids, but the domain must still not depend on Symfony (the architect decides how, for example an id value object produced by an adapter).
-- NFR-2: Domain invariants are enforced in the domain layer: kind, status and payment method values, `Money` (positive, digits by currency), currency validity, date not in the future, NIP checksum, date order (period, due date), item rules, and the rule that a document is never half complete.
+- NFR-2: Domain invariants are enforced in the domain layer: kind, status and payment method values, `Money` (positive, digits by currency), currency validity, date not in the future, NIP checksum, date order (period, due date), item rules (including the VAT rate set and the unit length), and the rule that a document is never half complete.
 - NFR-3: Clean code (DRY, KISS, YAGNI), PSR-4 and PSR-12 / PER-CS, `.editorconfig`, and the tool limits (complexity 8, backend methods 40 lines and 5 parameters; frontend functions 60 lines, 4 parameters, cognitive complexity 10, files 300 lines).
 - NFR-4: Frontend in strict TypeScript with SCSS only, a module in `src/features/<module>/` with the prescribed files, Redux Toolkit, typed-redux-saga for every side effect (the upload queue, concurrency limit, retries and cancellation are sagas), and the dependency directions and file naming of `AGENTS.md`.
 - NFR-5: `composer qa` and `npm run qa` report zero errors (ESLint zero warnings), with no config weakening and no suppressions.
@@ -208,13 +217,13 @@ Security (OWASP):
 - NFR-9: A served file cannot run as active content in the app origin: type from the validated content, `X-Content-Type-Options: nosniff`, a safe `Content-Disposition`, a restrictive `Content-Security-Policy` for the file response, and `Cache-Control: private` (no shared cache of personal data). Headers set by PHP must survive the `X-Accel-Redirect` hand-off or be set in the internal location.
 - NFR-10: No state change on `GET`; the cross-site request forgery protection of the upload and other mutations is assessed (see Risks).
 - NFR-11: Structured logging without PII or secrets: no vendor, buyer, address, NIP, document number, file name, amount linked to a person, idempotency key or e-mail. Per-file log lines carry only generated identifiers and the outcome.
-- NFR-12: Input bounds: maximum lengths for every text field, a bounded number of items and VAT lines per document, a bounded request body, and a bounded number of simultaneous client requests.
+- NFR-12: Input bounds: maximum lengths for every text field (including the item unit), a bounded number of items and VAT lines per document, a bounded request body, and a bounded number of simultaneous client requests.
 
 API and data:
 
 - NFR-13: REST with plural nouns and structured errors matching the shared `ApiError` schema; field-level validation errors are possible; per-file failures (too large, wrong type, invalid field, rate limited) have distinct machine-readable outcomes so the client can tell "retry" from "report".
 - NFR-14: An integration test proves the OpenAPI spec matches the API; Swagger UI and the spec stay dev-only.
-- NFR-15: Schema (decided by the human): ids are UUID v7 `BINARY(16)`; `kind`, `status`, `payment_method` are `TINYINT UNSIGNED` with a column `COMMENT` listing the mapping and explicitly assigned values; money is `BIGINT` minor units; quantity is `BIGINT` thousandths; no float, no bit flags. Detail columns are nullable for drafts.
+- NFR-15: Schema (decided by the human): ids are UUID v7 `BINARY(16)`; `kind`, `status`, `payment_method` are `TINYINT UNSIGNED` with a column `COMMENT` listing the mapping and explicitly assigned values; money is `BIGINT` minor units; quantity is `BIGINT` thousandths; no float, no bit flags. Detail columns are nullable for drafts. The VAT rate of items and VAT lines uses one representation.
 - NFR-16: Multi-step writes have transaction boundaries, and database rows and files stay consistent when either side fails (no row without a file, no orphaned file after a failed, duplicate or deleted upload; a reconciliation of leftovers is bounded and asynchronous).
 - NFR-17: Mutations are idempotent. Upload idempotency is enforced by the database (a unique constraint on the owner and the key), so concurrent requests with the same key produce one document and a retry after a lost response returns the same document. Item and VAT replacement is idempotent (the same body twice gives the same state).
 - NFR-18: Schema changes are one reviewed, reversible Doctrine migration set that keeps existing data and matches the mapping, seeds the nine system categories (reversibly), and `BINARY(16)` ids convert at the boundary to the canonical text UUID in API and code.
@@ -243,24 +252,25 @@ Frontend quality:
 Verification and delivery:
 
 - NFR-23: Only integration, end-to-end, architecture and static verification; no unit tests and no test doubles of our own code. Every requirement gets a `correctness-matrix.md` row.
-- NFR-24: The production smoke test passes and proves that an upload works through nginx and PHP-FPM onto the host folder, that a retried upload with the same key creates no second document, and that a download is served through `X-Accel-Redirect`.
+- NFR-24: The production smoke test passes and proves that an upload works through nginx and PHP-FPM onto the shared documents folder, that a retried upload with the same key creates no second document, and that a download is served through `X-Accel-Redirect` (the smoke stack mounts the throwaway `smoke_documents` volume on both backend and frontend).
 - NFR-25: The architecture diagram in `README.md` is updated in the architecture stage: the upload queue and panel, documents with status, vendors, categories, items, the storage port and the shared folder, nginx serving files after the backend's check.
 - NFR-26: Compatibility: the session and current-user endpoints keep their behaviour; existing data survives the migrations.
-- NFR-38: Extension for `document-ocr`: new statuses are new numbers; detail fields are nullable and fillable by a later process; a document is created without a user form; items and VAT lines can be added later; the Documents page shows each document's status from a label map that tolerates unknown values.
+- NFR-38: Extension for `document-ocr`: new statuses are new numbers; detail fields are nullable and fillable by a later process; a document is created without a user form; items (with unit and VAT rate) and VAT lines can be added later; the Documents page shows each document's status from a label map that tolerates unknown values.
 
 ## Constraints and risks
 
 ### Decided by the human
 
 - Files are in the host folder `DOCUMENTS_DIR` (default `./storage/documents`, ignored by git through `/storage/` in `.gitignore`), mounted at `/app/var/documents` on the `backend` service: `docker-compose.yml:60-62` and `docker-compose.prod.yml:70-72`. This replaces the earlier named Docker volume. Not S3, not a container volume.
-- Compose files stay outside the pipeline's write scope.
+- The `frontend` (nginx) service mounts the same folder read-only at `/app/var/documents` (`docker-compose.prod.yml:89-91`); `docker-compose.smoke.yml` mounts the throwaway volume `smoke_documents` at `/app/var/documents` on the backend (line 42) and read-only on the frontend (line 50), declared at line 70 (Q-1, option a). Compose files stay outside the pipeline's write scope.
 - Details are not entered before the upload; the bulk upload is background work; reload may cancel unsent files; upload requests are idempotent.
 - The schema conventions: UUID v7 `BINARY(16)`, `TINYINT UNSIGNED` enums with comments, money as `BIGINT` minor units.
-- Line items, categories table, vendors, and the optional data groups, as listed in the domain model. `document-ocr` follows and is not built.
+- Line items (with an optional unit and an optional VAT rate, Q-2), categories table, vendors, and the optional data groups, as listed in the domain model. `document-ocr` follows and is not built.
+- Accepted defaults: only the document currency is stored (Q-3); correction invoices with negative amounts are rejected (Q-4); only the three kinds (Q-5); NIP checksum only for a 10-digit NIP and other tax ids as free text (Q-6); no storage quota (Q-7); the list order is id descending only and sorting by expense date is a later feature (Q-8); the original file name is stored as display metadata (Q-9); items and VAT lines need a currency (Q-10).
 
-### Prerequisite for X-Accel-Redirect (needs a human compose change, not a blocker)
+### X-Accel-Redirect in each environment
 
-nginx runs in the `frontend` service (`frontend/nginx.conf`, `docker-compose.prod.yml:79-88`), and that service mounts only `tls_certs`; the documents folder is mounted on `backend` only. `X-Accel-Redirect` makes nginx read the file itself, so the `frontend` service needs the same folder mounted read-only (for example at `/var/documents`), and `frontend/nginx.conf` needs an `internal` location with an `alias` to it. `frontend/nginx.conf` is in the frontend implementer's scope; the compose mount is not in any pipeline scope. Until the human adds the mount, the design stays valid (FR-43), but the production smoke test of the download cannot pass. See Q-1. In dev the Vite server (`frontend/vite.config.ts`, proxy to `backend:8000`) is not nginx and ignores `X-Accel-Redirect`, so dev and e2e need a documented behaviour (the architect decides, for example a fallback that streams from PHP in the non-production environment).
+nginx runs in the `frontend` service (`frontend/nginx.conf`, `docker-compose.prod.yml`). The read-only mount of the documents folder is now in place in production and smoke, so `frontend/nginx.conf` (in the frontend implementer's scope) needs an `internal` location with an `alias` to `/app/var/documents`, and the backend implements the `X-Accel-Redirect` response. In dev the Vite server (`frontend/vite.config.ts`, proxy to `backend:8000`) is not nginx and ignores `X-Accel-Redirect`, so dev and e2e need a documented behaviour (the architect decides, for example a fallback that streams from PHP in the non-production environment).
 
 ### Bulk upload constraints
 
@@ -271,15 +281,16 @@ nginx runs in the `frontend` service (`frontend/nginx.conf`, `docker-compose.pro
 - One file per request: per-file progress, retry and idempotency, within 10 MB and PHP's `max_file_uploads`.
 - Server concurrency: nothing configures PHP-FPM workers or `PHP_CLI_SERVER_WORKERS` (`backend/Dockerfile:19` runs `php -S` in dev). A client concurrency of a few (for example 3) is safe; with 1 000 requests/s the production replica count is a deployment matter.
 - Retries: bounded attempts, a growing delay, the same idempotency key; 401 stops the queue. The key transport, retention, the answer to a repeated key (the original document) and the same key with a different file (a conflict) are the architect's decisions.
-- 100 files of 10 MB are 1 GB for one selection; there is no quota in the task. A per-user storage quota is Q-7.
+- 100 files of 10 MB are 1 GB for one selection; there is no quota (decided, Q-7).
 - Client pre-checks (size, first bytes) are a convenience; the server decides.
 
 ### Schema and data constraints
 
 - Ids as `BINARY(16)` need a Doctrine type for UUID v7 and a conversion to text at the HTTP boundary; the architect chooses the mapping. The Symfony Uid component is not in `backend/composer.json`; neither are a validator, MIME, intl or money library, and `backend/Dockerfile` installs only `pdo_mysql`. The ISO 4217 minor-unit source and the content-detection method (`fileinfo`) need a decision; whether `fileinfo` is in the images was not checked by running them.
-- Ordering by id descending is creation order because UUID v7 starts with a millisecond timestamp (general knowledge of RFC 9562); ties within the same millisecond are ordered by the random part, which is stable but not strictly creation order. The list shows the upload order, not the expense date. A user who wants the expense-date order is Q-8.
+- Ordering by id descending is creation order because UUID v7 starts with a millisecond timestamp (general knowledge of RFC 9562); ties within the same millisecond are ordered by the random part, which is stable but not strictly creation order. The list shows the upload order, not the expense date (decided, Q-8).
 - The draft count over millions of rows for one owner is bounded by the `(owner_id, status)` index but is still a range scan for a heavy user; a maintained counter is an alternative (the architect).
 - Vendor deduplication: by tax id when present, otherwise by name; normalisation of names (case, spaces) and concurrent creation of the same vendor need the unique constraints of NFR-30 and an idempotent "find or create".
+- The item VAT rate and the VAT line rate share one closed set; the representation must hold the numeric rates and the two non-numeric values (exempt, not subject) in one column type.
 - `docker-compose.e2e.yml` creates one user (line 53), so cross-user 404 is proven by integration tests unless the BE stage adds a second user.
 
 ### Storage and test environments
@@ -300,7 +311,7 @@ nginx runs in the `frontend` service (`frontend/nginx.conf`, `docker-compose.pro
 - Client errors: `frontend/src/shared/api/apiFailure.ts` knows only unauthorized, unreachable and server.
 - OpenAPI contract test: `backend/tests/Integration/Shared/OpenApi/OpenApiContractTest.php:133-134` requires every response with content to be `application/json`; a file response needs it extended. Each documented status except 500 needs a provoked case.
 - Existing e2e test `frontend/e2e/layout.spec.ts:29-34` asserts exactly one navigation link and must change with FR-17.
-- Smoke script: `smoke/prod-smoke.sh` (lines 18-25) sends only JSON or empty requests; it needs a multipart upload, a repeat with the same key and a download; `docker-compose.smoke.yml:57-59` mounts only `./smoke` and `./docs`.
+- Smoke script: `smoke/prod-smoke.sh` (lines 18-25) sends only JSON or empty requests; it needs a multipart upload, a repeat with the same key and a download. `docker-compose.smoke.yml` mounts `./smoke` and `./docs` and now also `smoke_documents` on backend and frontend (lines 42 and 50).
 - UI components: `frontend/src/shared/ui/` has no select, combobox, file input, drop zone, date field, modal dialog, table or list, pagination, progress bar, toggle, live region or sortable list; `react-aria-components` is a dependency (`frontend/package.json`).
 
 ### Risks
@@ -315,6 +326,7 @@ nginx runs in the `frontend` service (`frontend/nginx.conf`, `docker-compose.pro
 - Unfinished drafts accumulate; the count and the filter are the only remedy in scope.
 - Hot index on `id` ascending for new rows: UUID v7 is time-ordered, so inserts append at the end of each owner's range of `(owner_id, id)`; this is good for the B-tree but concentrates writes of one user. Acceptable.
 - NIP privacy: tax ids and addresses are personal data (sole traders); they follow NFR-11.
+- Item VAT rates and the document VAT breakdown can disagree (the user types both); the totals stay authoritative and nothing blocks (FR-42).
 
 ### Interpretations adopted
 
@@ -322,7 +334,7 @@ The human can revise these at architecture approval.
 
 - The nine categories are the system categories; the user can add their own (FR-35).
 - The kind can be changed later; the file cannot be replaced.
-- Completing the details is all-or-nothing for the five required details. The optional groups can be saved at any time, on drafts too, except the items and VAT lines, which need the currency (FR-34: they are edited with a currency set).
+- Completing the details is all-or-nothing for the five required details. The optional groups can be saved at any time, on drafts too, except the items and VAT lines, which need the currency (FR-34).
 - The old "two decimal places" rule is replaced by the currency's ISO 4217 digits.
 - "Newest first" is by id descending (the upload order, the human's decision), for drafts and complete documents alike.
 - "At least 100" is a minimum for the client queue; no fixed cap unless the architect documents one.
@@ -333,7 +345,7 @@ The human can revise these at architecture approval.
 
 ### Left to later stages
 
-Amount upper bound, text maximum lengths, the page size maximum, the ISO 4217 source, the time zone that defines "today", the idempotency key transport, retention and conflict behaviour, the owner key, the field error shape, the file and database consistency strategy, the response headers of files, client concurrency and retry limits, where the `File` objects are kept, whether the original file name is stored (recommended: yes, as display metadata), the cursor format, the draft count method, the category id type, the VAT rate representation, the nginx upload buffering setting, the dev fallback for downloads, and the rate limit values.
+Amount upper bound, text maximum lengths (including the item unit), the page size maximum, the ISO 4217 source, the time zone that defines "today", the idempotency key transport, retention and conflict behaviour, the owner key, the field error shape, the file and database consistency strategy, the response headers of files, client concurrency and retry limits, where the `File` objects are kept, the cursor format, the draft count method, the category id type, the VAT rate representation, the nginx upload buffering setting, the dev fallback for downloads, and the rate limit values.
 
 ## Code context
 
@@ -354,8 +366,8 @@ Backend:
 Runtime:
 
 - Files to change within the pipeline scope: `backend/Dockerfile` (the mount point, upload limits), `frontend/nginx.conf` (upload limit and streaming, the `internal` location for `X-Accel-Redirect`, security headers), `smoke/prod-smoke.sh`, `docker-compose.e2e.yml` (only the healthcheck is in the backend scope).
-- Read only: `docker-compose.yml`, `docker-compose.prod.yml` (the host folder is declared on `backend`; `frontend` needs the read-only mount, see Q-1).
-- Related: `docker-compose.smoke.yml`, `.gitignore` (`/storage/`, `backend/var/`), `backend/.dockerignore`, `README.md` (architecture diagram between the markers).
+- Read only, already updated by the human: `docker-compose.yml` (host folder on `backend`), `docker-compose.prod.yml` (host folder on `backend` at lines 70-72 and read-only on `frontend` at lines 89-91), `docker-compose.smoke.yml` (`smoke_documents` volume on both).
+- Related: `.gitignore` (`/storage/`, `backend/var/`), `backend/.dockerignore`, `README.md` (architecture diagram between the markers).
 
 Frontend:
 
@@ -371,18 +383,7 @@ Frontend:
 
 ## Questions for the human
 
-Each has a recommended default that the requirements already follow.
-
-- Q-1: nginx must read the documents folder for `X-Accel-Redirect`, but the `frontend` service (nginx) does not mount it. Options: (a) you add a read-only mount of `${DOCUMENTS_DIR:-./storage/documents}` to the `frontend` service in `docker-compose.prod.yml` (and the smoke override), (b) extend the write scope to the compose files, (c) stream downloads from PHP. Default: (a); until then the architecture still specifies `X-Accel-Redirect` and dev streams from PHP.
-- Q-2: Line items carry a unit (szt., kg, kWh) and a VAT rate on real documents. Options: add an optional unit and an optional VAT rate to the item, or leave them out. Default: leave them out of this run; `document-ocr` can add columns, and the document-level VAT breakdown covers the rates.
-- Q-3: Foreign-currency documents carry an exchange rate and the PLN amount. Options: store only the document currency, or add an optional rate and PLN amount. Default: only the document currency; charts that mix currencies are then a later decision.
-- Q-4: Correction invoices have negative amounts, but the amount must be greater than 0. Options: reject them, or allow negative on a kind. Default: reject; the user records the corrected total as a new expense.
-- Q-5: Kinds beyond receipt, invoice and bill (proforma, simplified invoice, bank statement line). Default: only the three kinds; the enum values leave room for more.
-- Q-6: Tax ids other than a Polish NIP (EU VAT numbers with a country prefix). Default: validate the checksum only for a 10-digit NIP (an optional `PL` prefix and dashes are stripped); any other non-empty value is accepted as free text up to a maximum length, with no checksum.
-- Q-7: A per-user storage quota or document cap (100 files of 10 MB is 1 GB per selection). Default: none in this run; rate limits and the 10 MB limit only; a quota is a later feature.
-- Q-8: The list order by upload time (id descending) is what you decided, but users may expect the expense date order. Default: id descending only; sorting by expense date is not offered in this run.
-- Q-9: Store the original file name as display metadata so the user can recognise 100 drafts. Default: yes, up to a maximum length, shown only to the owner, never in a path or a log.
-- Q-10: The items and VAT lines of a draft: allowed before the currency is set? Default: the currency is required before items or VAT lines are saved (they are edited with the details form).
+None. The human answered every earlier question (Q-1 to Q-10); the answers are recorded under "Decided by the human" and in the requirements. The README architecture diagram does not change in this research stage.
 
 ## Open questions
 
