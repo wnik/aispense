@@ -6,344 +6,363 @@ status: DONE
 
 # Plan: document-upload
 
-Revised on 2026-12-06 for the human reviewer's changes: bulk background upload, documents that start as drafts ("details missing"), idempotent upload requests, and a design that the later `document-ocr` feature can only add to.
+Revised on 2026-12-06 against the revised `research.md` (status DONE, no open questions): bulk background upload with drafts and idempotent requests; a status field with room for `document-ocr`; the schema decisions (UUID v7 `BINARY(16)`, `TINYINT UNSIGNED` enums, money in minor units); line items with unit and VAT rate; categories, vendors and the optional data groups; and design for scale (shared host folder, streaming, `X-Accel-Redirect`, keyset pagination, rate limits).
 
 ## Scope summary
 
-A signed-in user selects many receipts, invoices and bills at once (at least 100, by file picker or drag and drop). The files upload in the background, a few at a time, with per-file progress, automatic retry and a progress panel that stays visible across pages. Each file becomes a stored document in the status "details missing" (a draft) with only its kind. The user completes amount, currency, date, vendor and category later on a new Documents page, which lists the user's documents newest first with pagination, shows the status of each, filters the drafts and shows how many there are. The user can also view or download the file, change the kind, edit the details and delete a document with its file. Only complete documents are expenses.
+A signed-in user selects many receipts, invoices and bills at once (at least 100, by picker or drag and drop). The files upload in the background, a few at a time, with per-file progress, automatic retry and a progress panel that stays visible across pages. Each file becomes a stored document in the status "details missing" (a draft) with only its kind. On a new Documents page the user completes total amount, currency, expense date, vendor and category (all-or-nothing), and may add optional data: document number, extra dates, place of purchase, buyer, payment method, VAT breakdown and line items with unit, VAT rate and category. The page lists documents newest first by id with keyset pagination, shows each status, filters the drafts and shows their count. The user can view or download the file, change the kind, edit the document and delete it with its file. Only complete documents are expenses.
 
-- **Backend:** the first business bounded context (domain, application, infrastructure, `Contract/`), the first Doctrine XML mapping and migration (nullable detail columns, an extensible status, an owner-scoped idempotency key with a unique constraint), a storage port with a filesystem adapter, REST endpoints in the OpenAPI spec, upload limits, the production directory and the smoke test.
-- **Frontend:** a new feature module with a background upload queue (Redux state and sagas, `File` objects outside the state), the progress panel in `AppLayout`, the Documents page and navigation entry, the details form, the missing shared UI components and the nginx body limit.
-- **OCR-readiness (extension, human decision of 2026-12-06):** the document carries a status field with room for more states, the details sit in nullable fields that a later process can fill, and the page shows each document's status. No OCR, queue, worker, Symfony Messenger or model is built.
-- **Out of scope:** AI or OCR extraction, the `document-ocr` queue and worker, `expense-insights` charts, replacing a stored file, resuming uploads after a reload, per-user quota, login throttling, content deduplication, any change to `docker-compose.yml` or `docker-compose.prod.yml`.
+- **Backend:** the first business bounded context (`Domain/`, `Application/`, `Infrastructure/`, `Contract/`) with `Document`, `Money`, `Vendor`, `Category`, items and VAT lines; first Doctrine XML mappings and one reversible migration set (UUID v7 `BINARY(16)`, int-backed enums with column comments, `BIGINT` minor units, seeded categories, per-query-path indexes); a storage port with a filesystem adapter on `/app/var/documents`; streamed upload; download through `X-Accel-Redirect`; rate limits; REST endpoints in the OpenAPI spec; the smoke test.
+- **Frontend:** a feature module with a background upload queue (Redux state, typed-redux-saga worker pool, `File` objects outside the state), the progress panel in `AppLayout`, the Documents page and navigation entry, the details, optional-data and item forms, the missing shared UI components, and the nginx configuration (body limit, no request buffering, `internal` location, security headers).
+- **OCR-readiness (extension, human decision of 2026-12-06):** NFR-38 tasks make `document-ocr` purely additive. No OCR, Messenger, queue, worker or model is built.
+- **Out of scope:** OCR, `document-ocr`, `expense-insights` charts, sorting by expense date, foreign-currency fields, correction invoices, other kinds, storage quota, multi-file documents, renaming and deleting own categories, payment tracking, fiscal data, any change to compose files (already updated by the human).
 
-Items marked **extension** go beyond the requirement list of `research.md`. The matrix builder must give every extension task a row.
+Tasks marked **extension** go beyond the requirement list of `research.md`; the matrix builder gives each a row.
 
-**For the architect to decide** (acceptance criteria follow `architecture.md` for these): context name, endpoint paths and update methods, status codes, the status values and their wire names, the field error shape, the owner key and `Identity/Contract/`, the idempotency key transport, lifetime and conflict behaviour, the file and database consistency strategy, the ISO 4217 source, content type detection, the amount upper bound, the vendor name maximum length, the page size and its maximum, the list order key, how the draft count is returned, the time zone that defines "today", the exact byte count of "10 MB", the file response headers, the client concurrency, retry attempts and delays, where `File` objects are kept, whether the original file name is stored as display metadata, and how list refreshes are batched.
+**For the architect to decide** (acceptance criteria follow `architecture.md` for these): the context name, endpoint paths and update methods, the id value object and how the domain avoids Symfony, the owner key and `Identity/Contract/`, the ISO 4217 source, the VAT rate representation, the category id type, text maximum lengths, the amount upper bound, the page size and maximum, the cursor format, the draft count method, the idempotency key transport, retention and conflict behaviour, the file and database consistency strategy, the content detection method, the time zone of "today", the exact byte count of 10 MB, the file response headers and the dev and e2e download behaviour, client concurrency, retry limits, rate limit values, where `File` objects are kept, and how list refreshes are batched.
 
 ## Tasks
 
-Each task reads: ID | area | priority | agent | dependencies | requirements. "Integration" is a test in `backend/tests/Integration/`, "e2e" a Playwright test in `frontend/e2e/`, "static" a tool run or inspection.
+Format: ID | area | priority | acceptance | deps | agent. "Integration" is a test in `backend/tests/Integration/`, "architecture" one in `backend/tests/Architecture/`, "e2e" a Playwright test in `frontend/e2e/`, "static" a tool run or inspection recorded in `be-changes.md` or `fe-changes.md`.
 
 ### Backend
 
-1. **T-1** | BE | P0 | `be-implementer` | deps: none | FR-4, FR-13, FR-14, NFR-1, NFR-2
-   Document domain model and its context: the document, its kind, status, details and file reference.
-   Acceptance:
-   - Static: the context has `Domain/`, `Application/`, `Infrastructure/` and `Contract/`; it is listed in `deptrac.contexts.yaml`; both Deptrac runs and the architecture tests pass; `Domain/` depends on neither Symfony nor Doctrine; `Shared/` gains no business rule; `services.yaml` autowiring does not register domain objects as services.
-   - Static: the domain enforces every invariant: amount greater than 0 with at most two fraction digits and within the bound, valid ISO 4217 code, date not in the future, kind one of three (default receipt), category one of nine, vendor non-blank and within the maximum. No money value is a float.
-   - Static: the domain rejects a half-complete document: the five details are applied together or not at all, and the status follows from them (draft when none, complete when all five), never from the client.
-   - Integration: the invariants are observed through the API in T-6 and T-9.
+**T-1** | BE | P0 | Domain core: `Document` aggregate, int-backed `DocumentKind` (receipt=1, invoice=2, bill=3), `DocumentStatus` (details_missing=1, complete=2), `Money` value object, ISO 4217 currency with fraction digits, id generated in the domain as UUID v7. Reqs: FR-4, FR-13, FR-14, NFR-1, NFR-2, NFR-15, NFR-19.
+Acceptance:
+- Architecture: the context has `Domain/`, `Application/`, `Infrastructure/`, `Contract/`; it is in `deptrac.contexts.yaml`; `Domain/` depends on neither Symfony nor Doctrine; `Shared/` gains no business rule.
+- Integration (through T-10): amount greater than 0 with at most the currency's digits (JPY 0, PLN and EUR 2, KWD and BHD 3), an unknown currency, a future date and an unknown kind are rejected; `12.5` PLN returns `12.50`; JPY `100.5` is rejected; a large valid amount round-trips exactly.
+- Static: no float for money or quantity anywhere; the five details are applied together or not at all and the status follows from them, never from the client.
+| deps: none | agent: be-implementer
 
-2. **T-2** | BE | P0 | `be-implementer` | deps: T-1 | FR-13, FR-19, NFR-15, NFR-17, NFR-18, NFR-19, NFR-26
-   Persistence: repository port, Doctrine XML mapping and one reversible migration.
-   Acceptance:
-   - Integration: `DatabaseSchemaTest` passes (migrations match the mapping).
-   - Static: amount stored as an exact decimal or integer type; the five detail columns are nullable; the status is a string column (not a database enum) so that a later feature adds states without a type change; the schema holds the owner, kind, file metadata, upload time and the idempotency key.
-   - Static: a unique constraint on owner and idempotency key; indexes that serve the owner's list order, the owner's draft filter and the owner's draft count.
-   - Static plus command run: the migration migrates up, down and up again on a database holding a user; the user row is unchanged. Commands and output are recorded in `be-changes.md`.
+**T-2** | BE | P0 | Domain for the other concepts: `Vendor` (name, optional tax id, address), NIP value object with checksum (weights 6,5,7,2,3,4,5,6,7 modulo 11, optional `PL` prefix and dashes stripped; other tax ids free text), `Category`, `PaymentMethod` enum (cash=1, card=2, transfer=3, other=4), VAT rate set, `DocumentItem`, `VatLine`, place of purchase, buyer, dates with order rules. Reqs: FR-31, FR-33, FR-36 to FR-42, NFR-2, NFR-12.
+Acceptance:
+- Architecture and static: invariants live in the domain (period to not before from; quantity greater than 0 with at most 3 digits stored in thousandths; description 1 to 200 characters; unit and every text field bounded; VAT rate from the closed set; bounded count of items and VAT lines); nothing in the item rules assumes a session or a form (FR-33).
+- Integration (through T-12 to T-14): an invalid NIP checksum is rejected for vendor and buyer; a 10-digit valid NIP with `PL` and dashes is accepted and normalised; a non-NIP tax id is accepted.
+| deps: T-1 | agent: be-implementer
 
-3. **T-3** | BE | P0 | `be-implementer` | deps: T-1 | FR-26, FR-27, NFR-8, NFR-16
-   Storage port and filesystem adapter.
-   Acceptance:
-   - Static: the port is declared in the context without framework types; the adapter is in `Infrastructure/`; the location comes from configuration, `/app/var/documents` in dev and prod, outside `public/`.
-   - Integration: a stored file has a server-generated name; client names such as `../../x.pdf` or two identical names neither escape the storage location nor overwrite a file.
-   - Integration: the test environment uses its own storage location, cleaned between tests; running the suite leaves `/app/var/documents` unchanged.
+**T-3** | BE | P0 | Persistence: repository ports, Doctrine XML mappings, a custom type for `BINARY(16)` ids with conversion to the canonical text UUID at the HTTP boundary, and one reversible migration set creating `documents`, `vendors`, `categories`, `document_items`, `document_vat_lines`. Reqs: NFR-15, NFR-17, NFR-18, NFR-26, NFR-30, FR-13.
+Acceptance:
+- Integration: `DatabaseSchemaTest` passes (migrations match the mapping).
+- Static: ids `BINARY(16)`; `kind`, `status`, `payment_method` `TINYINT UNSIGNED` with a column `COMMENT` listing the mapping; money `BIGINT`; quantity `BIGINT` thousandths; detail columns nullable; no float, no bit flags.
+- Static: indexes named in the migration: `documents (owner_id, id)`, `(owner_id, status, id)`, unique `(owner_id, idempotency_key)`; `vendors` unique `(owner_id, tax_id)` and `(owner_id, name)`; `categories (owner_id, name)`; `document_items` and `document_vat_lines` on `(document_id, position)`; every foreign key indexed. The nine system categories are seeded and removed by `down()`.
+- Command run: migrate up, down, up on a database holding a user; the user row is unchanged; output in `be-changes.md`.
+| deps: T-1, T-2 | agent: be-implementer
 
-4. **T-4** | BE | P0 | `be-implementer` | deps: T-1 | FR-24, NFR-1, NFR-7
-   Owner identity from the authenticated user.
-   Acceptance:
-   - Static: the context learns the owner only through `Identity/Contract/` (or the mechanism `architecture.md` chooses), never from request data and never through Identity's infrastructure.
-   - Integration: a request that sends an owner field for another user does not create or move a document to that user.
+**T-4** | BE | P0 | Storage port and filesystem adapter on `DOCUMENTS_DIR` mounted at `/app/var/documents`. Reqs: FR-26, FR-27, NFR-8, NFR-16, NFR-29.
+Acceptance:
+- Static: the port is in the context without framework types; the adapter is in `Infrastructure/`; the location is configuration; no use of a container-local path.
+- Integration: the storage key is server-generated (UUID v7 and a fixed extension from the detected type); client names such as `../../x.pdf` or two equal names neither escape the folder nor overwrite; the test environment uses its own location cleaned between tests, and the suite leaves `/app/var/documents` unchanged.
+| deps: T-1 | agent: be-implementer
 
-5. **T-5** | BE | P0 | `be-implementer` | deps: none | FR-2, FR-6, FR-15, NFR-13
-   Structured errors for the new cases, with machine-readable per-file outcomes.
-   Acceptance:
-   - Integration: validation errors, unsupported file type, oversized file, not found and rejected cross-site requests each answer their documented status with a JSON body matching the documented error schema. The oversized, wrong-type and invalid-field outcomes have distinct codes, so a client can tell "retry" from "report".
-   - Integration: a validation error names every invalid field and reveals no internals.
-   - Integration: the existing 401, 404, 405 and 500 shapes of the session and user endpoints are unchanged (NFR-26).
+**T-5** | BE | P0 | Owner identity from the authenticated user through the mechanism of `architecture.md` (for example `Identity/Contract/`). Reqs: FR-24, NFR-1, NFR-7.
+Acceptance:
+- Architecture: the context does not read Identity's infrastructure.
+- Integration: a request body or query with an owner field for another user neither creates nor moves a document; the idempotency key is scoped to the owner.
+| deps: T-1 | agent: be-implementer
 
-6. **T-6** | BE | P0 | `be-implementer` | deps: T-2, T-3, T-4, T-5 | FR-1 to FR-4, FR-6, FR-13, FR-26, NFR-6, NFR-8, NFR-16
-   Upload endpoint (multipart `POST`, one file per request) creating one draft document.
-   Acceptance (integration):
-   - A valid JPEG, PNG and PDF each create one document owned by the caller in the status "details missing", with the contract's success status and representation; the stored bytes equal the uploaded bytes; no detail fields are set.
-   - The kind defaults to receipt when omitted; each of the three kinds is accepted; an unknown kind is rejected.
-   - Rejected, with no row and no file: missing file, empty file, two files, a file over the limit, and a file whose content is not JPEG, PNG or PDF.
-   - Content decides the type: a text or HTML file named `.pdf` and declared `application/pdf` is rejected; a real PNG with a wrong name and declared type is accepted and served as PNG.
-   - Detail fields sent with the upload are ignored or rejected as the contract defines, and never complete the document.
-   - Without a cookie: 401 and nothing stored. Any required content detection extension is present in both images (static: `php -m` output in `be-changes.md`).
-   - When storage fails (the configured location is not writable), the response is a structured 500 and no row remains. When the database write fails, no file remains (induced without test doubles; if that cannot be done, the transaction boundary is proven statically and the reason recorded).
+**T-6** | BE | P0 | Structured errors: field-level validation errors, per-file machine-readable codes (too large, wrong type, invalid field, rate limited, key conflict) and `Retry-After` on 429. Reqs: FR-6, FR-15, FR-44, NFR-13.
+Acceptance:
+- Integration: each case answers its documented status with a JSON body matching the documented schema; a validation error names every invalid field and reveals no internals; "retry" and "report" outcomes have distinct codes.
+- Integration: the 401, 404, 405 and 500 shapes of the session and user endpoints are unchanged (NFR-26).
+| deps: none | agent: be-implementer
 
-7. **T-7** | BE | P0 | `be-implementer` | deps: T-6 | FR-11, FR-12, NFR-7, NFR-16, NFR-17
-   Idempotent upload.
-   Acceptance (integration):
-   - The same upload repeated with the same idempotency key answers as the contract defines, returns the document the first request created, and leaves exactly one document and one file.
-   - Two concurrent requests with the same key produce one document and one file; the loser leaves no orphaned file.
-   - The same key with a different file follows the contract's documented conflict behaviour and changes nothing.
-   - A second upload of the same file with a new key creates a second document.
-   - One user's key never returns or blocks another user's document.
-   - Static: a database unique constraint, not only a prior read, guards against concurrent duplicates.
+**T-7** | BE | P0 | Upload endpoint: multipart `POST`, one file per request, streamed to the storage folder, creating one draft. Reqs: FR-1, FR-2, FR-3, FR-4, FR-6, FR-26, FR-43, NFR-6, NFR-8, NFR-16, NFR-36.
+Acceptance (integration):
+- A valid JPEG, PNG and PDF each create one document owned by the caller, status `details_missing`, kind default receipt (each of three accepted, unknown rejected), stored bytes identical, no detail fields set; details sent with the upload never complete it.
+- Rejected with no row and no file: missing, empty or second file, a file over 10 MB, a file whose content is not JPEG, PNG or PDF (a text file named `.pdf` and declared `application/pdf`); a real PNG with a wrong name and declared type is accepted.
+- No cookie: 401, nothing stored. Storage failure: structured 500, no row; database failure: no file (induced through a real constraint; if impossible, the transaction boundary is shown statically and the reason recorded).
+- A 10 MB upload keeps PHP memory far below the file size (peak memory asserted; NFR-36).
+- Any content detection extension is present in both images (`php -m` in `be-changes.md`).
+| deps: T-3, T-4, T-5, T-6 | agent: be-implementer
 
-8. **T-8** | BE | P0 | `be-implementer` | deps: T-6 | FR-17, FR-19, FR-24, NFR-15
-   List, draft filter, draft count and single-document read.
-   Acceptance (integration):
-   - The list returns only the caller's documents, newest first by the architect's key, with a stable tie-breaker; walking all pages of documents that share a key yields each exactly once, for drafts and complete documents mixed.
-   - Each item has id, status, kind, upload time and, when complete, date, vendor, category, amount and currency; a draft shows null details.
-   - The draft filter returns only drafts; the draft count covers all the caller's drafts, not the page, and changes as documents are uploaded and completed.
-   - Default page size applies; a size above the maximum and invalid page values follow the contract and never return an unbounded list; a user without documents gets an empty page and a count of 0.
-   - The number of database queries for a list does not grow with the number of items (asserted with 1 and with many).
-   - Reading one own document returns it; another user's or an unknown identifier returns the same 404.
+**T-8** | BE | P0 | Idempotent upload. Reqs: FR-12, FR-11, NFR-7, NFR-16, NFR-17.
+Acceptance (integration):
+- The same request with the same key returns the document the first created; exactly one document and one file remain.
+- Two concurrent requests with the same key give one document and one file; the loser leaves no orphan.
+- The same key with a different file follows the documented conflict behaviour and changes nothing; a new key for the same file creates a second document; one user's key never returns or blocks another user's document.
+- Static: a database unique constraint guards the duplicate, not only a read.
+| deps: T-7 | agent: be-implementer
 
-9. **T-9** | BE | P0 | `be-implementer` | deps: T-8 | FR-13, FR-14, FR-16, NFR-2, NFR-10, NFR-16
-   Complete or edit the details, and change the kind.
-   Acceptance (integration):
-   - Sending all five valid details to a draft makes it complete; a later read and list show it complete, and the draft count drops by one.
-   - Editing a complete document changes the details with the same validation.
-   - A partial set of details is rejected and the document stays unchanged: a document is never half complete.
-   - Rejected, record unchanged: amount `0`, negative, three decimals, non-numeric or above the bound; unknown currency; future or impossible date; blank or too long vendor; unknown category. An omitted currency is stored as `PLN`; `12.5` is returned as `12.50`; a large valid amount round-trips exactly; today's date (in the chosen time zone) is accepted.
-   - The kind of a draft and of a complete document can be changed; the file and the owner never change, whatever the request sends; the status is never taken from the request.
-   - Repeating the same update gives the same result.
-   - Another user's or an unknown document: 404, record unchanged. `GET` never changes state.
+**T-9** | BE | P0 | List with keyset pagination, draft filter, draft count, single read. Reqs: FR-17, FR-19, FR-24, NFR-30, NFR-31, NFR-32, NFR-33.
+Acceptance (integration):
+- Only the caller's documents, `ORDER BY id DESC`; walking every page of mixed drafts and complete documents yields each exactly once; the cursor is opaque; the page size has a default and a maximum; an invalid cursor or size follows the contract; no `OFFSET`.
+- Each entry has id, status, kind, upload time, file display name and, when complete, date, vendor, category, amount with currency; drafts show null details. The filter returns only drafts; the count covers all the caller's drafts and changes as documents are uploaded and completed; an empty user gets an empty page and 0.
+- The query count is constant for 1 and for many entries (vendor and category loaded in one query or a batch); `EXPLAIN` of the list, filtered list and count queries shows the indexes of T-3.
+- Reading one own document returns it with its optional data, items and VAT lines; another user's or an unknown id gives the same 404.
+| deps: T-3, T-5, T-7 | agent: be-implementer
 
-10. **T-10** | BE | P0 | `be-implementer` | deps: T-8 | FR-22, NFR-6, NFR-9
-    View and download the stored file.
-    Acceptance (integration):
-    - The owner receives the exact bytes with the content type detected at upload, for a draft and for a complete document, in the inline and attachment uses the contract defines.
-    - The response carries `X-Content-Type-Options: nosniff`, a safe `Content-Disposition` (no header injection from a client file name), a `Cache-Control` that forbids shared and persistent caching, and the other headers `architecture.md` requires.
-    - Another user's or an unknown document: 404 JSON. No cookie: 401. No token appears in the URL.
+**T-10** | BE | P0 | Complete or edit the five required details, and change the kind. Reqs: FR-13, FR-14, FR-16, NFR-2, NFR-10, NFR-16.
+Acceptance (integration):
+- All five valid details make a draft complete; read, list and draft count reflect it. Editing a complete document uses the same validation.
+- A partial set is rejected and the record is unchanged (never half complete). Rejected: amount `0`, negative, too many fraction digits for the currency, non-numeric or above the bound; unknown currency; future or impossible date; blank or too long vendor; an unknown category or another user's category (404). An omitted currency is stored as `PLN`; today's date in the chosen time zone is accepted.
+- The kind changes on draft and complete documents; the file, owner, id and status never change from the request. Repeating the update gives the same state. Another user's or unknown document: 404, unchanged. `GET` never changes state.
+| deps: T-9, T-11, T-12 | agent: be-implementer
 
-11. **T-11** | BE | P0 | `be-implementer` | deps: T-8 | FR-23, FR-24, NFR-16
-    Delete a document and its file.
-    Acceptance (integration):
-    - Success removes the row and the file; later read, download, list and draft count no longer show it.
-    - A repeated delete answers 404 and changes nothing else.
-    - Another user's document: 404, row and file intact.
-    - If the file cannot be removed or the database write fails, the outcome follows the consistency strategy: never a row without its file, and no file silently orphaned after a successful response.
+**T-11** | BE | P0 | Categories: list (system plus own) and create own. Reqs: FR-35, FR-24, FR-44.
+Acceptance (integration):
+- The list returns the nine seeded system categories plus the caller's own, none of another user's; creating a category with a name unique per owner works and a repeat of the same name returns the existing one (idempotent); system categories cannot be changed; no rename or delete route exists.
+- Using another user's category on a document or item is 404. The list query uses the index of T-3 and the query count is constant.
+| deps: T-3, T-5, T-6 | agent: be-implementer
 
-12. **T-12** | BE | P0 | `be-implementer` | deps: T-6, T-7, T-9, T-10, T-11 | NFR-6, NFR-10
-    Cross-site request forgery protection of the state-changing requests, including the multipart upload.
-    Acceptance:
-    - `architecture.md` records the assessment and the chosen control; integration tests show that a cross-origin or cross-site-marked state-changing request with a valid cookie is rejected and changes nothing, while the app's own requests succeed.
-    - If the architect concludes no extra control is needed, static: the written justification covers the multipart `POST` and same-site origins, and an integration test asserts the cookie attributes.
+**T-12** | BE | P0 | Vendors: find-or-create by tax id, otherwise by name, within the owner; search for the form. Reqs: FR-36, FR-37, FR-24, NFR-30.
+Acceptance (integration):
+- The same tax id returns the same vendor, whatever the name; without a tax id the same name returns the same vendor; two concurrent creations give one vendor (unique constraints); vendors of two users never mix; another user's vendor is 404.
+- NIP rules of T-2 are observed through the API; the search is bounded and paginated and uses an index.
+| deps: T-3, T-5, T-6 | agent: be-implementer
 
-13. **T-13** | BE | P0 | `be-implementer` | deps: T-8 | FR-25, NFR-1
-    Expense query for the later `expense-insights` feature through the context's `Contract/`.
-    Acceptance:
-    - Integration: the contract query returns only the caller's complete documents and never a draft (a test sets up drafts and complete documents through the API and reads the query through a real kernel service, no test double).
-    - Static: no other context reads the document table; the architecture tests and the context Deptrac rules pass.
-    - No endpoint or chart is added for insights.
+**T-13** | BE | P1 | Optional data on the document: document number, place of purchase, issue, sale, due dates, billing period, payment method, buyer (name, tax id, address), saved on drafts too. Reqs: FR-38, FR-39, FR-40, FR-41, NFR-12.
+Acceptance (integration):
+- Each field round-trips; they can be saved on a draft without completing it; period `to` before `from` is rejected; an unknown payment method is rejected and the API shows strings (`cash`, `card`, `transfer`, `other`); an invalid buyer NIP is rejected; over-long values are rejected with field errors.
+| deps: T-10 | agent: be-implementer
 
-14. **T-14** | BE | P0 | `be-implementer` | deps: T-6 to T-13 | FR-28, NFR-13, NFR-14
-    OpenAPI description and contract test.
-    Acceptance (integration):
-    - Every new route and method is in the generated 3.1 spec with parameters, the multipart request body, the idempotency key, response schemas, headers, cookie security and every status.
-    - The status values are documented as an extensible set so that a later value is an additive change.
-    - `OpenApiContractTest` accepts the documented binary media types only for the file operation, still requires JSON elsewhere, and provokes each documented status except 500 of every operation, including the repeated-key response.
-    - The spec and Swagger UI remain absent outside dev (existing tests pass).
+**T-14** | BE | P1 | Items and VAT lines replaced together with the document currency; batch write. Reqs: FR-31, FR-33, FR-34, FR-42, NFR-17, NFR-32.
+Acceptance (integration):
+- Items (description, quantity up to 3 digits, unit, unit price and line total in minor units, VAT rate, category, position) and VAT lines (rate, net, VAT, gross) are saved, reordered and removed; sending the same body twice gives the same state; the totals are not forced to match (a differing sum is saved).
+- A document without a currency rejects them (FR-34); invalid quantity, rate outside the closed set, over-long unit or description, too many items, and another user's item category (404) are rejected with field errors.
+- The write uses a constant number of queries for 5 and for 100 items and runs in one transaction; the detail read loads items and lines in a constant number of queries.
+- Static: an application use case, not tied to HTTP, can add items (FR-33).
+| deps: T-10 | agent: be-implementer
 
-15. **T-15** | BE | P0 | `be-implementer` | deps: T-6 | FR-2, FR-29, NFR-12, NFR-24
-    Upload limits and the production image.
-    Acceptance:
-    - PHP `upload_max_filesize` and `post_max_size` in both the `dev` and `prod` stages let a file of exactly the limit plus the form fields through.
-    - Integration: a file of exactly the limit is accepted; one byte over is rejected with the documented error; nothing is stored.
-    - Command run against the dev server (`php -S`, after rebuild): a request beyond `post_max_size` gets the documented structured error, not a PHP warning page or a misleading "field missing" error; the client can tell it must not retry. Output recorded in `be-changes.md`.
-    - Static: the `prod` stage creates `/app/var/documents` owned by `www-data`. No compose file other than the e2e one is touched.
+**T-15** | BE | P0 | View and download through `X-Accel-Redirect`. Reqs: FR-22, FR-43, NFR-6, NFR-7, NFR-9, NFR-35.
+Acceptance (integration):
+- The owner's response is empty-bodied with `X-Accel-Redirect` to an internal path built from the stored key (never from client input) plus `X-Content-Type-Options: nosniff`, a safe `Content-Disposition` (no header injection from the file name), `Content-Security-Policy` restrictive for files and `Cache-Control: private`; inline and attachment uses follow the contract.
+- In the dev and test environment the documented fallback streams the exact bytes from PHP (architect's choice); another user's or unknown document is 404 JSON; no cookie is 401; no token in the URL.
+- Static: the headers survive the hand-off or are set in the internal location (T-27).
+| deps: T-9 | agent: be-implementer
 
-16. **T-16** | BE | P1 | `be-implementer` | deps: T-6 to T-11 | NFR-11
-    Structured logging.
-    Acceptance:
-    - Integration: upload (new and repeated), update, delete and failure paths log structured events carrying only generated identifiers and the outcome; no vendor name, file name, file content, amount, idempotency key or email address, including when 100 uploads are logged.
-    - Static: no new log call or exception message passes those values to the log.
+**T-16** | BE | P0 | Delete a document with its file and items. Reqs: FR-23, FR-24, NFR-16.
+Acceptance (integration):
+- Success removes row, items, VAT lines and file; read, download, list and draft count no longer show it; a repeat is 404 and changes nothing else; another user's document is 404 with row and file intact.
+- If the file or the database write fails, never a row without its file and no silent orphan after a success; the bounded asynchronous reconciliation of leftovers is documented in `architecture.md`.
+| deps: T-9, T-14 | agent: be-implementer
 
-17. **T-17** | BE/test | P0 | `be-implementer` | deps: T-10, T-11, T-15 | FR-12, FR-22, FR-26, FR-27, NFR-24
-    Production smoke test.
-    Acceptance (`smoke/prod-smoke.sh` through `docker-compose.smoke.yml`):
-    - Existing checks stay. With a session the script uploads a small sample file as multipart (generated by the script or kept in `smoke/`) and gets a draft, uploads it again with the same key and the list still holds one document, lists it, downloads identical bytes with the safety headers, completes its details, and deletes it; without a session upload and download are 401.
-    - A file larger than 2 MB and within the limit uploads through nginx and PHP-FPM, and a file over the limit is refused. These two checks depend on T-20 and pass only after the FE stage.
-    - Static: the volume write is proven by the upload succeeding on the production image, where `/app/var/documents` is the mounted volume.
-    - Each check prints a PASS line to `$SMOKE_REPORT`.
+**T-17** | BE | P0 | Cross-site request forgery assessment and control for state-changing requests, including multipart upload. Reqs: NFR-10.
+Acceptance:
+- Integration: a state-changing request with a valid cookie and a cross-site marker is rejected and changes nothing, while the app's own requests succeed; or, if the architect concludes no control is needed, the written justification covers multipart and an integration test asserts the cookie attributes.
+| deps: T-7, T-10, T-16 | agent: be-implementer
 
-18. **T-18** | BE | P0 | `be-implementer` | deps: T-1, T-2, T-8, T-9, T-14 | FR-13, FR-18, NFR-2, NFR-18 — **extension** (OCR-readiness)
-    The document can only be added to by `document-ocr`.
-    Acceptance:
-    - Static: the status is one backed enumeration in the domain whose values are `details missing` and `complete` today; it is stored as a string; no code branches on "any status other than these two" in a way that breaks when a value is added; the Documents list, filter and count are written so that a new status needs no change to existing queries or migrations.
-    - Static: applying details is one application use case, separate from the HTTP controller, that fills all five fields and moves the status; a later background process can call it without HTTP. It is not wired to any queue.
-    - Static: the five detail columns and the status are the only places a later process fills; nothing in the schema assumes the details are entered by a user.
-    - Integration: the API returns the status as a documented string for every document; a document is "complete" and counts as an expense only in the status `complete` (shown by T-8, T-9 and T-13).
-    - Static: no Symfony Messenger, worker, queue, OCR or model dependency is added to `composer.json` or the images.
-    - The architect records the intended additive path for `document-ocr` in `architecture.md`.
+**T-18** | BE | P0 | `Contract/` query of expenses for `expense-insights`. Reqs: FR-25, NFR-1.
+Acceptance:
+- Integration: through a real kernel service, the query returns only the caller's complete documents, never drafts, with money as minor units and currency.
+- Architecture: no other context reads the document tables. No insights endpoint or chart is added.
+| deps: T-10 | agent: be-implementer
 
-19. **T-19** | BE/docs | P1 | `be-implementer` | deps: T-1 to T-18 | NFR-3, NFR-5, NFR-23, NFR-26
-    Backend quality and notes.
-    Acceptance:
-    - `composer qa` reports zero errors with unchanged tool configs (adding the new context's Deptrac rules is allowed and must only tighten) and no suppressions.
-    - `be-changes.md` records endpoints, new dependencies with reasons, configuration, the need to rebuild the dev image, and each tool result.
-    - The e2e stack starts healthy; `docker-compose.e2e.yml` changes only if needed, for example a second user for ownership checks.
+**T-19** | BE | P1 | Rate limits per user and IP on upload, download, vendor and category creation. Reqs: FR-44, NFR-34.
+Acceptance (integration):
+- Exceeding the limit gives a structured 429 with `Retry-After`; a burst of 100 uploads at the client concurrency passes; one user's limit does not block another user.
+| deps: T-7, T-11, T-12, T-15 | agent: be-implementer
+
+**T-20** | BE | P0 | OpenAPI 3.1 description and contract test. Reqs: FR-28, NFR-13, NFR-14.
+Acceptance (integration):
+- Every new route is in the generated spec with parameters, multipart body, idempotency key, cursor and filter, schemas, headers, cookie security and every status; status, kind and payment method are documented as string sets that can grow.
+- `OpenApiContractTest` allows non-JSON media only for the file operation, requires JSON elsewhere, and provokes each documented status except 500 for every operation; the spec and Swagger UI stay dev-only.
+| deps: T-7 to T-19 | agent: be-implementer
+
+**T-21** | BE | P0 | Upload limits and the production image. Reqs: FR-2, FR-29, NFR-12, NFR-34.
+Acceptance:
+- PHP `upload_max_filesize` and `post_max_size` in `dev` and `prod` stages let exactly 10 MB plus form fields through; the `prod` stage creates `/app/var/documents` writable by `www-data`; host folder permissions are documented in `be-changes.md`.
+- Integration: exactly the limit is accepted, one byte over is rejected with the documented error and nothing is stored. Command run on the dev server: a request beyond `post_max_size` gets the structured non-retryable error, not a PHP warning page; output in `be-changes.md`.
+- No compose file other than the e2e healthcheck is touched.
+| deps: T-7 | agent: be-implementer
+
+**T-22** | BE | P1 | Structured logging without PII. Reqs: NFR-11.
+Acceptance:
+- Integration: upload (new and repeated), update, vendor and category creation, delete and failure paths log only generated identifiers and the outcome; no vendor, buyer, address, NIP, document number, file name, amount, idempotency key or e-mail, including when 100 uploads are logged.
+- Static: no log call or exception message passes those values.
+| deps: T-7 to T-16 | agent: be-implementer
+
+**T-23** | BE/test | P0 | Scale proof. Reqs: NFR-27, NFR-28, NFR-30, NFR-32, NFR-33, NFR-36.
+Acceptance (integration):
+- With generated data (thousands of documents for one owner and several owners), the list, filtered list, count, vendor and category queries keep a constant query count and `EXPLAIN` shows an index and no full scan; the server time of a list request and of a details write is recorded against the 200 ms and 300 ms budgets in `be-changes.md`.
+- Static: the architecture's ADR names each index and the draft count method.
+| deps: T-9, T-11, T-12, T-14 | agent: be-implementer
+
+**T-24** | BE | P0 | Production smoke test in `smoke/prod-smoke.sh`. Reqs: FR-12, FR-22, FR-26, FR-27, FR-43, NFR-24.
+Acceptance:
+- Existing checks stay. With a session the script uploads a sample file as multipart and gets a draft, uploads it again with the same key and the list still holds one document, downloads identical bytes through `X-Accel-Redirect` with the safety headers, completes the details, deletes; without a session upload and download are 401.
+- A file above 2 MB and within the limit uploads through nginx and PHP-FPM onto the `smoke_documents` volume, and an over-limit file is refused. These two checks need T-27 and pass only after the FE stage; the script places them last.
+- Each check prints a PASS line to `$SMOKE_REPORT`.
+| deps: T-15, T-21 | agent: be-implementer
+
+**T-25** | BE | P0 | **Extension** (OCR-readiness, NFR-38): the document can only be added to by `document-ocr`. Reqs: NFR-38, FR-13.
+Acceptance:
+- Static and architecture: statuses are an int-backed enum stored in `TINYINT UNSIGNED`; no code treats "any other status" in a way a new value breaks; list, filter and count need no change for a new status; applying details is an application use case that a later process can call without HTTP; detail fields, items and VAT lines are nullable or optional and fillable by it; no Messenger, worker, queue, OCR or model dependency is added to `composer.json` or the images.
+- Integration: an unknown stored status number is returned as a string without error by the list (the client label map tolerates it).
+- `architecture.md` records the additive path for `document-ocr`.
+| deps: T-1, T-3, T-9, T-10, T-14 | agent: be-implementer
+
+**T-26** | BE/docs | P1 | Backend quality and notes. Reqs: NFR-3, NFR-5, NFR-23, NFR-26.
+Acceptance:
+- `composer qa` has zero errors with unchanged tool configs (only added Deptrac rules that tighten) and no suppression; no unit test or test double of our code.
+- `be-changes.md` lists endpoints, new dependencies with reasons (for example `symfony/uid`, rate limiter, `fileinfo`), configuration, the dev image rebuild, and each tool result; the e2e stack starts healthy (a second user in `docker-compose.e2e.yml` only if needed).
+| deps: T-1 to T-25 | agent: be-implementer
 
 ### Frontend
 
-20. **T-20** | FE | P0 | `fe-implementer` | deps: T-15 | FR-2, NFR-8, NFR-12
-    nginx body limit in `frontend/nginx.conf`.
-    Acceptance:
-    - `client_max_body_size` lets a limit-sized upload through to PHP; an oversized request gets a response the app turns into the "file too large" message (matching `architecture.md`).
-    - The smoke test passes in full, including the two size checks of T-17.
+**T-27** | FE | P0 | `frontend/nginx.conf`: body limit for 10 MB plus fields, request streaming (no whole-body buffering), `internal` location with `alias /app/var/documents/`, security headers. Reqs: FR-2, FR-43, NFR-9, NFR-34.
+Acceptance:
+- A limit-sized upload reaches PHP; an oversized request returns a response the app turns into the "file too large" message; a direct request to the internal location is refused; the file response keeps the headers of T-15.
+- The two size checks of T-24 and the whole smoke test pass.
+| deps: T-15, T-21 | agent: fe-implementer
 
-21. **T-21** | FE | P0 | `fe-implementer` | deps: none | FR-5, FR-8, FR-10, FR-15, FR-20, NFR-4, NFR-20
-    Shared UI: file input and drop zone, progress bar, select, date and amount fields, vendor text input, confirmation dialog, list or table, pagination, toggle, destructive button, empty-state action, status badge and live region.
-    Acceptance:
-    - Static: only what the pages need, in SCSS with shared tokens, reusing `react-aria-components` where it fits; one component per file; a status is shown as text, never by colour alone.
-    - E2e (through T-29): labels and errors are programmatically associated, every control works by keyboard, the dialog traps and restores focus and closes on Escape, axe reports no violation.
+**T-28** | FE | P0 | Shared UI: file input and drop zone, progress bar, select or combobox, date, amount and text fields, modal confirmation dialog, list or virtualised list, "load more", toggle, destructive button, status badge, live region, sortable (keyboard reorder) list. Reqs: FR-5, FR-8, FR-15, FR-20, NFR-4, NFR-20, NFR-37.
+Acceptance:
+- Static: only what the pages need, in SCSS with shared tokens, reusing `react-aria-components` where it fits; one component per file; status shown as text, not colour alone.
+- E2e (through T-38): labels and errors are associated, controls work by keyboard, the dialog traps focus, restores it and closes on Escape, axe reports no violation.
+| deps: none | agent: fe-implementer
 
-22. **T-22** | FE | P0 | `fe-implementer` | deps: T-14, T-21 | FR-1, FR-12, FR-30, NFR-4, NFR-6
-    Feature module `src/features/<module>/`: types, API, actions, reducer, selectors, public `index.ts`, store and root saga wiring, and API failure mapping.
-    Acceptance:
-    - Static: files and dependency directions match `AGENTS.md`; no `any`, casts or non-null assertions; the module is wired in `store.ts` and `rootSaga.ts`; other modules use it only through `index.ts`.
-    - Static: `File` objects are kept outside the Redux state (a registry keyed by a generated id, or the architect's choice); the store keeps its default serialisability checks and they raise no warning with 100 files queued.
-    - Static: `apiFailure` distinguishes validation (with field errors), not found, too large, unsupported type and the retryable and non-retryable kinds, besides the existing ones.
-    - Static: the status type accepts the two known values and a future string without a crash.
-    - E2e (through T-29): sign-out and a 401 clear the module's data from the store, so a second user cannot see it.
+**T-29** | FE | P0 | Feature module `src/features/documents/` (types, `api.ts`, redux files, `index.ts`), store and root saga wiring, API failure mapping. Reqs: FR-1, FR-30, NFR-4, NFR-6, NFR-13.
+Acceptance:
+- Static: files and dependency directions match `AGENTS.md`; no `any`, casts or non-null assertions; `File` objects outside the state; default serialisability checks raise no warning with 100 files queued; `apiFailure` distinguishes validation with field errors, not found, too large, wrong type, rate limited with wait time, and retryable versus not.
+- Static: the status type accepts the known values and a future string; a label map falls back to a neutral text.
+- E2e (through T-38): sign-out and a 401 clear the module data.
+| deps: T-20, T-28 | agent: fe-implementer
 
-23. **T-23** | FE | P0 | `fe-implementer` | deps: T-22 | FR-7 to FR-12, FR-30, NFR-4, NFR-12, NFR-22
-    Background upload queue: sagas for concurrency, retries, cancellation and idempotency keys.
-    Acceptance (e2e through T-29):
-    - At most the architect's number of uploads run at once with 100 files queued; the rest wait.
-    - A key is generated per file when the selection is made and reused on every attempt of that file; a retried transfer after a dropped response leaves one document.
-    - A transient failure (network error, timeout, 5xx) is retried with a growing delay up to the limit and then shown as failed; a 4xx rejection other than a timeout is not retried and is reported on that file; a "file too large" answer is not retried.
-    - A 401 or sign-out cancels in-flight and waiting transfers; no waiting file is sent under another session and the queue state is cleared.
-    - Static: every effect is a typed-redux-saga; progress updates are throttled; per-file updates are cheap enough for 100 files.
+**T-30** | FE | P0 | Background upload queue (sagas): bounded concurrency, per-file key, retries, cancellation, throttled progress. Reqs: FR-7, FR-8, FR-9, FR-11, FR-12, FR-30, NFR-4, NFR-12, NFR-22.
+Acceptance (e2e through T-38):
+- At most the architect's concurrency runs at once with 100 queued; a key is generated per file and reused on every attempt; a dropped response retried leaves one document.
+- Network error, timeout, 5xx and 429 (honouring `Retry-After`) are retried with growing delay up to the limit, then failed; other 4xx and "too large" are not retried and are reported on the file.
+- A 401 or sign-out cancels in-flight and waiting transfers, and no file is sent under another session.
+- Static: every effect is a typed-redux-saga; per-file updates are cheap for 100 files.
+| deps: T-29 | agent: fe-implementer
 
-24. **T-24** | FE | P0 | `fe-implementer` | deps: T-23, T-21 | FR-3, FR-4, FR-5, FR-6, FR-15, NFR-20
-    File selection by picker and by drag and drop, with per-file checks and the kind choice.
-    Acceptance (e2e):
-    - Selecting 100 valid files by picker, and by a synthesised drop, queues all 100; the keyboard operates the picker.
-    - A selection mixing valid files with a file over 10 MB and a file of a wrong type (by content, for example a text file named `.png`) reports each invalid file by name with its reason, and uploads the valid ones.
-    - The default kind is receipt and the user can choose another kind for the selection before it starts; each kind reaches the server.
-    - Invalid files never block or remove the valid ones; reports are announced by a summarising live region, not one announcement per file.
+**T-31** | FE | P0 | File selection by picker and drag and drop with per-file checks and kind choice. Reqs: FR-3, FR-4, FR-5, FR-6, NFR-20.
+Acceptance (e2e):
+- 100 valid files by picker and by a synthesised drop are all queued; the picker works by keyboard.
+- A mixed selection with a file over 10 MB and a text file named `.png` reports each invalid file by name and reason and uploads the others; reports are summarised in one live region.
+- The default kind is receipt, the user can pick another before starting, and each kind reaches the server.
+| deps: T-30, T-28 | agent: fe-implementer
 
-25. **T-25** | FE | P0 | `fe-implementer` | deps: T-23, T-24 | FR-8, FR-10, FR-11, NFR-20, NFR-22
-    Progress panel in `AppLayout`.
-    Acceptance (e2e):
-    - The panel shows each file as waiting, uploading with a percentage, done, failed or rejected, and a total; progress bars have names; the list is virtualised or bounded for 100 files.
-    - The panel stays visible and keeps running while the user navigates between pages; it is reachable by keyboard and announced politely and summarised.
-    - A failed file offers a retry; a finished batch can be dismissed.
-    - Closing or reloading the page may cancel unsent files; files already uploaded are on the Documents page afterwards.
+**T-32** | FE | P0 | Progress panel in `AppLayout`. Reqs: FR-8, FR-10, FR-11, NFR-20, NFR-22.
+Acceptance (e2e):
+- Each file shows waiting, uploading with percentage, done, failed or rejected, plus a total; progress bars have names; the file list is virtualised or bounded for 100 files.
+- The panel stays visible and running across route changes, is keyboard reachable and politely announced; a failed file can be retried and a finished batch dismissed; files already uploaded are on the Documents page after a reload.
+| deps: T-30, T-31 | agent: fe-implementer
 
-26. **T-26** | FE | P0 | `fe-implementer` | deps: T-22, T-21 | FR-17 to FR-21, NFR-15, NFR-20, NFR-21 and the OCR-readiness extension of T-18
-    Documents page, route, navigation entry, status display and draft filter.
-    Acceptance (e2e):
-    - The navigation (desktop and mobile) has a Documents link that opens the page and is marked current.
-    - A complete entry shows date, vendor, category, amount with currency, kind and its status; a draft shows "details missing" as text, its kind, when it was uploaded, and a way to complete it.
-    - A toggle filters the drafts, shows the count of all drafts (not the page) and an empty state for a filter that matches nothing.
-    - Newest first; pagination reaches every entry; deleting the last entry of a page leads to a valid page.
-    - Loading, empty and error (with retry) states are visible and announced; the empty state offers upload; a stale list request is cancelled.
-    - The list and the draft count update as uploads finish, in batched refreshes, not one request per file (shown with 100 files by counting list requests).
+**T-33** | FE | P0 | Documents page, route, navigation entry, status display, draft filter and count. Reqs: FR-17, FR-18, FR-19, FR-20, FR-21, NFR-21, NFR-37, NFR-38.
+Acceptance (e2e):
+- Desktop and mobile navigation have a Documents link marked current. A complete entry shows date, vendor, category, amount with currency, kind and status; a draft shows "details missing" as text, kind, file name, upload time and a way to complete it; an unknown status shows its neutral label.
+- A toggle filters drafts and shows the count of all drafts; loading, empty, filtered-empty and error (with retry) states are visible and announced; newest first; "load more" with focus management reaches every entry; the DOM stays bounded after many pages; stale list requests are cancelled.
+- The list and count refresh as uploads finish in batched refreshes, not one request per file (list requests counted with 100 files).
+| deps: T-29, T-28 | agent: fe-implementer
 
-27. **T-27** | FE | P0 | `fe-implementer` | deps: T-26 | FR-14, FR-15, FR-16, NFR-19, NFR-20, NFR-21
-    Details form (complete or edit) and kind change.
-    Acceptance (e2e):
-    - Completing a draft with valid values makes it complete: the entry shows the details, the draft count drops and the status text changes; currency starts as PLN and the categories are the nine values.
-    - Each invalid value (amount, currency, date, vendor, category) shows an understandable message tied to its field; focus moves to the first error; entered values are kept; a server validation error is shown on its field.
-    - Editing a complete document prefills the five details and validates as when completing; the form cannot be submitted twice while a request runs; a failure shows a message and allows retry.
-    - The kind of a draft and of a complete document can be changed; the file is not replaceable.
+**T-34** | FE | P0 | Required-details form: amount, currency (default PLN), date, vendor (debounced, cancelled search; find-or-create), category (system plus own, add own), kind change. Reqs: FR-14, FR-15, FR-16, FR-35, FR-36, FR-37, NFR-19, NFR-20, NFR-21.
+Acceptance (e2e):
+- A valid form completes a draft: the entry, the draft count and the status text change; the amount accepts the currency's digits (for example JPY none, KWD three) and shows the formatted string; each invalid value shows a message tied to its field, focus moves to the first error, values are kept, server field errors appear on their fields.
+- Adding an own category from the form makes it selectable; a NIP with a bad checksum shows an error; editing a complete document prefills and validates the same; no double submission; a failure allows retry; the file is not replaceable.
+- Vendor search issues one request after the debounce and cancels the previous.
+| deps: T-33 | agent: fe-implementer
 
-28. **T-28** | FE | P0 | `fe-implementer` | deps: T-26 | FR-22, FR-23, NFR-6, NFR-9, NFR-20
-    View, download and delete.
-    Acceptance (e2e):
-    - View opens the stored file and download saves it with identical bytes, using the cookie only; no token in the URL.
-    - Delete asks for confirmation naming the document; cancel changes nothing; confirm removes it and announces it; the draft count is updated.
-    - A document already deleted elsewhere gives an understandable message and a refreshed list.
+**T-35** | FE | P1 | Optional data section: document number, place of purchase, issue, sale, due dates, billing period, payment method, buyer. Reqs: FR-38, FR-39, FR-40, FR-41, NFR-20.
+Acceptance (e2e):
+- Values save on a draft and on a complete document and show again after reload; invalid period or buyer NIP shows a field error; the section is optional and collapsed by default but keyboard reachable; axe reports no violation.
+| deps: T-34 | agent: fe-implementer
 
-29. **T-29** | FE/test | P0 | `fe-implementer` | deps: T-20, T-24 to T-28 | FR-1 to FR-30, NFR-20 to NFR-23
-    End-to-end tests `frontend/e2e/<module>.spec.ts` and updates to existing ones.
-    Acceptance:
-    - Covers the criteria of T-22 to T-28 against the real API, including a 100-file selection with generated valid fixtures and a file between 2 MB and the limit.
-    - A retry test drops a response at the network boundary and shows one document; a navigation test shows the panel surviving route changes; a sign-out test shows the queue stopped.
-    - Tests create their own data and do not depend on an empty database or storage folder; the empty state is reached deterministically by removing the test user's documents through the app.
-    - axe checks the page and panel in loading, empty, error, populated, filtered, form-error and dialog states; a 320px viewport has no horizontal page scrolling.
-    - `layout.spec.ts` expects Dashboard and Documents, and still no Insights link; no other existing assertion is loosened or skipped. The full suite passes.
+**T-36** | FE | P1 | Items and VAT breakdown editor. Reqs: FR-31, FR-32, FR-42, NFR-20, NFR-21.
+Acceptance (e2e):
+- The user adds, edits, removes and reorders items by mouse and by keyboard, with unit, quantity (3 digits), prices, VAT rate and category; items need a currency, and a draft without one explains why; VAT lines per rate are editable.
+- The difference between the items' sum and the total is shown as text and never blocks saving; a category-less item shows the document's category as its default.
+| deps: T-34 | agent: fe-implementer
 
-30. **T-30** | FE/docs | P1 | `fe-implementer` | deps: T-20 to T-29 | NFR-3, NFR-4, NFR-5
-    Frontend quality and notes.
-    Acceptance: `npm run qa` reports zero errors and warnings with unchanged configs and no suppressions; `fe-changes.md` records changed files, tool results and the smoke result after T-20.
+**T-37** | FE | P0 | View, download and delete with confirmation. Reqs: FR-22, FR-23, NFR-6, NFR-9, NFR-20.
+Acceptance (e2e):
+- View opens the file and download saves identical bytes with the cookie only and no token in the URL; delete asks for confirmation naming the document, cancel changes nothing, confirm removes it, announces it and updates the count; deleting the last entry of a page leads to a valid page; a document deleted elsewhere gives a clear message and a refreshed list.
+| deps: T-33 | agent: fe-implementer
+
+**T-38** | FE/test | P0 | End-to-end tests `frontend/e2e/documents.spec.ts` and changes to existing ones. Reqs: FR-1 to FR-44 (user-facing ones), NFR-20 to NFR-23, NFR-37.
+Acceptance:
+- Covers T-28 to T-37 against the real API, including a 100-file selection with generated fixtures and a file above 2 MB; a dropped response retry shows one document; a navigation test shows the panel surviving; a sign-out test shows the queue stopped; cross-user 404 is covered by integration tests unless a second user is added.
+- Tests create their own data and do not rely on an empty database or folder; axe checks page and panel in loading, empty, error, populated, filtered, form-error and dialog states; 320px has no horizontal page scroll.
+- `layout.spec.ts` expects Dashboard and Documents and no other assertion is loosened or skipped; the full suite passes.
+| deps: T-27, T-31 to T-37 | agent: fe-implementer
+
+**T-39** | FE/docs | P1 | Frontend quality and notes. Reqs: NFR-3, NFR-4, NFR-5.
+Acceptance: `npm run qa` has zero errors and warnings with unchanged configs and no suppression; `fe-changes.md` lists files, tool results and the smoke result after T-27.
+| deps: T-27 to T-38 | agent: fe-implementer
 
 ### Verification
 
-31. **T-31** | Verify | P0 | `verifier` | deps: T-1 to T-30 | FR-1 to FR-30, NFR-1 to NFR-26
-    Prove every matrix row.
-    Acceptance:
-    - `composer qa`, `npm run qa`, the e2e suite and the production smoke test pass.
-    - `evidence/` holds the backend JUnit XML, the Playwright report, JUnit XML and screenshots, and a passed `prod-smoke.txt`.
-    - `verification.md` has a PASS line per matrix ID linking the evidence; NFR-25 is shown by the README diagram, which must show the bulk upload queue and progress panel, draft and complete documents and the idempotency key.
+**T-40** | Verify | P0 | Prove every matrix row. Reqs: all FR and NFR; NFR-25 and NFR-24 included.
+Acceptance:
+- `composer qa`, `npm run qa`, the e2e suite and the production smoke test pass; `evidence/` holds backend JUnit XML, the Playwright report, JUnit XML, screenshots and a passed `prod-smoke.txt`.
+- `verification.md` has a PASS line per matrix ID linking the evidence; NFR-25 is shown by the README diagram (upload queue and panel, documents with status, vendors, categories, items, storage port and shared folder, nginx serving after the backend check).
+| deps: T-1 to T-39 | agent: verifier
 
-### Standards and advanced rules coverage
+### Standards and rules coverage
 
 | Rule | Covered by |
 |---|---|
-| Hexagonal/DDD, bounded contexts, SOLID, PSR, domain invariants | T-1 to T-4, T-13, T-18, T-19 |
-| REST, structured errors, OpenAPI contract, dev-only docs | T-5, T-6, T-8 to T-11, T-14 |
-| Pagination, no N+1 | T-8, T-26 |
-| Transaction boundaries | T-6, T-7, T-9, T-11 |
-| Idempotent mutations | T-7, T-9, T-17, T-23 |
-| Reversible migration keeping data | T-2 |
-| Cookie-only JWT, no state change on `GET` | T-9, T-10, T-12, T-22, T-28 |
-| OWASP: access control, upload validation, safe file serving, resource limits | T-3, T-4, T-6 to T-12, T-15, T-23 |
-| Logging without PII | T-16 |
-| Frontend structure, TypeScript, SCSS, Redux and saga | T-21 to T-23, T-30 |
-| Loading, error and empty states; cancellation; debounced and batched refresh | T-22, T-23, T-26, T-27 (the draft filter is a toggle, so there is no debounced text input) |
-| WCAG 2.1 AA | T-21, T-24 to T-29 |
-| Linters and static analysis | T-19, T-30 |
-| Integration and e2e only, no test doubles | T-6, T-13, T-29, T-31 |
-| OCR-readiness (extension) | T-18, T-26 |
-| Architecture diagram | Architecture stage (`architect`), checked by T-31 |
+| Hexagonal/DDD, bounded contexts, SOLID, PSR, domain invariants | T-1, T-2, T-5, T-18, T-25, T-26 |
+| REST, structured errors, OpenAPI contract, dev-only docs | T-6, T-7, T-9 to T-16, T-20 |
+| Schema conventions, reversible migration keeping data | T-3 |
+| Pagination (keyset), no N+1, indexed query paths, bounded work | T-9, T-11, T-12, T-14, T-23, T-33 |
+| Transaction boundaries | T-7, T-8, T-10, T-14, T-16 |
+| Idempotent mutations | T-8, T-10, T-11, T-14, T-30 |
+| Cookie-only JWT, no state change on `GET`, CSRF | T-10, T-15, T-17, T-29, T-37 |
+| OWASP: access control, upload validation, safe file serving, limits | T-4 to T-8, T-15, T-17, T-19, T-21, T-27 |
+| Streaming and shared storage, stateless tier | T-4, T-7, T-15, T-27 |
+| Rate limits | T-19 |
+| Logging without PII | T-22 |
+| Frontend structure, TypeScript, SCSS, Redux and saga | T-28 to T-30, T-39 |
+| Loading, error, empty states; cancellation; debounce; virtualisation | T-33, T-34, T-32 |
+| WCAG 2.1 AA | T-28, T-31 to T-38 |
+| Linters and static analysis | T-26, T-39 |
+| Integration and e2e only, no test doubles | T-7, T-18, T-23, T-38, T-40 |
+| OCR-readiness (extension) | T-25, T-33 |
+| Architecture diagram | Architecture stage, checked by T-40 |
 
 ## Execution sequence
 
-1. **BE** (`be-implementer`): T-1 → T-2, T-3, T-4, T-5 → T-6 → T-7 → T-8 → T-9, T-10, T-11, T-13 → T-12 → T-18 → T-14 → T-15 → T-16 → T-17 → T-19.
+1. **BE** (`be-implementer`): T-1 → T-2 → T-3, T-4, T-5, T-6 → T-7 → T-8 → T-9 → T-11, T-12 → T-10 → T-13, T-14 → T-15 → T-16 → T-17, T-18 → T-19 → T-21 → T-25 → T-20 → T-22 → T-23 → T-24 → T-26.
 2. **BE review**.
-3. **FE** (`fe-implementer`): T-20 → T-21 → T-22 → T-23 → T-24 → T-25 → T-26 → T-27 → T-28 → T-29 → T-30.
+3. **FE** (`fe-implementer`): T-27 → T-28 → T-29 → T-30 → T-31 → T-32 → T-33 → T-34 → T-35 → T-36 → T-37 → T-38 → T-39.
 4. **FE review**.
-5. **Security review**: object-level access, idempotency key scope, upload validation and limits, file response headers, storage paths, CSRF, session end of the queue, logging.
+5. **Security review**: object-level access, key scope, upload validation and limits, file headers and `X-Accel-Redirect` target, storage paths, CSRF, queue stop on session end, logging, rate limits.
 6. **Quality gate**.
-7. **Verify** (T-31), then docs.
+7. **Verify** (T-40), then docs.
 
-The two size checks of T-17 need the nginx limit of T-20, which only `fe-implementer` may write. The BE stage and BE review therefore expect exactly those two smoke checks to fail until T-20; the script places them after the other checks so that all others are still exercised. Every check must pass at verification.
+The two size checks of T-24 need the nginx change of T-27, which only `fe-implementer` may write. The BE stage and BE review expect exactly those two checks to fail until T-27; the script puts them last so every other check runs. All checks must pass at verification.
 
 ## Completion criteria
 
-- A signed-in user can select at least 100 files by picker or drag and drop; they upload in the background with limited concurrency, per-file progress and automatic retry, while a progress panel stays visible across pages; invalid files are reported one by one without stopping the others (FR-1 to FR-12, FR-30).
-- Every uploaded file is a draft with only its kind; a retried upload with the same key creates no second document.
-- On the Documents page the user sees every document with its status, filters and counts the drafts, completes or edits the details, changes the kind, views or downloads the file and deletes a document after confirmation (FR-13 to FR-23).
-- Only complete documents are expenses: the `Contract/` query returns no draft (FR-25).
-- The status field holds the two states of this run as an extensible string, the details are nullable fields that an application use case fills, and no OCR, queue or worker exists (T-18).
-- Another user's document is 404 for every operation, and invalid or oversized uploads store nothing.
-- Files live outside the web root on the configured location, survive container recreation, and rows and files stay consistent.
-- The OpenAPI spec describes every endpoint and the contract test passes.
-- `composer qa`, `npm run qa`, the e2e suite and the production smoke test pass with no weakened configs or suppressions.
-- No open critical or high finding; every matrix row has PASS evidence.
-- Volume persistence (FR-27) is shown statically from the compose files and the configured path, plus the smoke upload.
+- A user selects at least 100 files by picker or drag and drop; they upload in the background with limited concurrency, per-file progress and automatic retry while the panel stays visible across pages; invalid files are reported one by one without stopping the others.
+- Every upload becomes a draft with only its kind; a retry with the same key creates no second document.
+- The Documents page lists documents newest first with keyset pagination, shows each status, filters and counts drafts, and offers complete, edit, kind change, view, download and delete after confirmation.
+- Money is `BIGINT` minor units with the currency's digits, ids are UUID v7 `BINARY(16)`, enums are `TINYINT UNSIGNED` with comments, and no float exists anywhere.
+- Vendors, categories (nine seeded, own addable), optional data groups, items with unit and VAT rate, and VAT lines work as specified; only the five required details complete a document.
+- Only complete documents are expenses through the `Contract/` query.
+- Another user's document, vendor or category is 404 for every operation; invalid or oversized uploads store nothing.
+- Files live in the shared folder at `/app/var/documents` behind the storage port, uploads stream, downloads are served by nginx after the backend check, and rows and files stay consistent.
+- List queries keep a constant query count and use their named indexes; rate limits answer 429 with `Retry-After`.
+- Statuses can grow without a schema change and no OCR, queue or worker exists.
+- The OpenAPI spec matches the API; `composer qa`, `npm run qa`, the e2e suite and the production smoke test pass with no weakened config or suppression; no open critical or high finding; every matrix row has PASS evidence.
 
 ## Risks and mitigations
 
 | Risk | Mitigation |
 |---|---|
-| PHP and nginx defaults are below 10 MB, so small test files hide the problem | Boundary tests (T-15), a file above 2 MB in e2e and smoke (T-17, T-29) |
-| The smoke test fails in the BE stage because nginx is changed later | Stated order of checks and expectation in the execution sequence; T-20 comes first in the FE stage |
-| Tests write into, or delete from, the dev documents volume | Separate test storage location (T-3) |
-| A retry race creates two documents or an orphaned file | Database unique constraint on owner and key, loser cleans up (T-2, T-7) |
-| 100 parallel requests exhaust PHP workers or the disk | Small fixed client concurrency, per-file 10 MB limit (T-23, T-15); no quota is an accepted limitation recorded in `implementation.md` |
-| Re-render storm or memory growth with 100 `File` objects and progress events | Files outside Redux state, throttled progress, virtualised or bounded panel (T-22, T-23, T-25) |
-| Non-serialisable `File` objects trigger Redux checks | Registry outside the store; default checks stay on (T-22) |
-| The queue keeps sending after sign-out | The queue listens to `sessionEnded`, cancels and clears (T-23), e2e sign-out test (T-29) |
-| An oversized request loses its body and key, and a retry loops | The structured oversized error is not retried (T-5, T-15, T-23) |
-| A list refresh per finished file floods the API | Batched refresh, request count asserted with 100 files (T-26) |
-| The status design blocks `document-ocr` and forces a rewrite | String status, tolerant clients, a use case that fills details, no assumptions about who fills them (T-18, T-22) |
-| A half-complete document leaks into expenses | Domain invariant, all-or-nothing details, contract query tested against drafts (T-1, T-9, T-13) |
-| A database failure is hard to induce without test doubles | Induce it through a real constraint or database state where possible; otherwise record the static proof (T-6) |
-| A malicious PDF or polyglot runs in the app origin | Content type check plus safe response headers (T-6, T-10) |
-| Same-site request forgery on the multipart upload, with higher impact for bulk | Assessment and control (T-12), security review |
-| The binary response breaks the JSON-only contract test | Narrow extension for the file operation only (T-14) |
-| First domain layer and XML mapping trip autowiring or static tools | T-1 checks wiring and Deptrac; no suppressions; a wrong rule goes to a human |
-| Dev images keep old PHP limits | Rebuild with `--build`, recorded in `be-changes.md` (T-15, T-19) |
-| Money or dates lose precision between PHP, MySQL, JSON and the browser | Exact types, string amounts as the contract defines, round-trip and "today" cases (T-9) |
-| Drafts accumulate with no expiry | The filter and the count (T-8, T-26) are the remedy in scope; recorded as a limitation |
-| Financial documents raise the impact of the open dev port, missing login throttling and no disk quota | Accepted limitations outside this scope; the security review and `implementation.md` record them |
+| PHP and nginx defaults are below 10 MB; small fixtures hide it | Boundary tests (T-21), a file above 2 MB in smoke and e2e (T-24, T-38) |
+| The smoke size checks fail in the BE stage because nginx changes later | Stated expectation and last position of those checks; T-27 opens the FE stage |
+| nginx buffers whole bodies, or PHP buffers 10 MB in memory | `fastcgi_request_buffering off` (T-27), memory assertion (T-7) |
+| Dev server (Vite) ignores `X-Accel-Redirect` | Documented dev and test fallback decided by the architect (T-15) |
+| Tests write into the dev documents folder | Separate test storage location (T-4) |
+| Retry race duplicates a document or orphans a file | Unique `(owner_id, idempotency_key)`; loser cleans up (T-3, T-8) |
+| Row and file diverge on a crash | Transaction plus compensation and a bounded reconciliation (T-7, T-16) |
+| UUID v7 mapping to `BINARY(16)` trips Doctrine, autowiring or domain purity | Custom type and id value object at the boundary; Deptrac and architecture tests (T-1, T-3) |
+| ISO 4217 digits and no money library | Architect picks the source; tests per currency (T-1) |
+| Draft count scans millions of rows for a heavy user | `(owner_id, status)` index, architect's method, `EXPLAIN` proof (T-23) |
+| N+1 on the list through vendor and category | Single-query or batched load, query count test (T-9, T-23) |
+| Vendor and category creation races | Unique constraints and idempotent find-or-create (T-11, T-12) |
+| 100 parallel uploads exhaust workers or the rate limit | Fixed small client concurrency, limit sized for a bulk (T-19, T-30) |
+| Re-render storm and memory with 100 `File` objects | Files outside Redux, throttled progress, virtualised panel (T-29, T-30, T-32) |
+| Queue keeps sending after sign-out | Cancel on `sessionEnded`, e2e sign-out test (T-30, T-38) |
+| A refresh per finished file floods the API | Batched refresh, request count test (T-33) |
+| Half-complete or draft document counted as an expense | All-or-nothing domain rule, contract query tested against drafts (T-10, T-18) |
+| Active content in an uploaded file | Content-based type, nosniff, CSP and private cache headers (T-7, T-15) |
+| Cross-site forged upload | Assessment and control (T-17) |
+| PII (NIP, address, vendor) in logs | Identifier-only logging, tests (T-22) |
+| Binary download breaks the JSON-only contract test | Narrow extension for the file operation (T-20) |
+| The status design blocks `document-ocr` | Int-backed enum with spare numbers, tolerant label map, use case callable without HTTP (T-25, T-29) |
+| Items, VAT lines and totals disagree | Totals authoritative; difference shown, never blocking (T-14, T-36) |
+| Dev images keep old PHP limits | Rebuild with `--build`, recorded in `be-changes.md` (T-21, T-26) |
+| Accepted limits: no quota, no login throttling, open dev port, drafts accumulate | Recorded for the security review and `implementation.md` |
