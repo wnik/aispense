@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Shared\OpenApi;
 
-use App\Tests\Integration\ApiTestCase;
+use App\Tests\Integration\Document\DocumentContractCases;
+use App\Tests\Integration\Document\DocumentTestCase;
 use App\Tests\Integration\Support\OpenApiSpec;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
@@ -17,8 +18,10 @@ use Symfony\Component\Routing\RouterInterface;
  * validate against the document.
  */
 #[CoversNothing]
-final class OpenApiContractTest extends ApiTestCase
+final class OpenApiContractTest extends DocumentTestCase
 {
+    use DocumentContractCases;
+
     /** Routes under /api that are deliberately not part of the API (test fixtures). */
     private const array EXCLUDED_ROUTES = ['test_failure'];
     private const string EMAIL = 'anna@example.com';
@@ -64,6 +67,7 @@ final class OpenApiContractTest extends ApiTestCase
             'DELETE /api/sessions/current 401' => fn () => $this->anonymous('DELETE', '/api/sessions/current'),
             'GET /api/users/me 200' => fn () => $this->signedIn('GET', '/api/users/me'),
             'GET /api/users/me 401' => fn () => $this->anonymous('GET', '/api/users/me'),
+            ...$this->documentContractCases(self::EMAIL),
         ];
 
         $expected = [];
@@ -79,7 +83,8 @@ final class OpenApiContractTest extends ApiTestCase
 
         foreach ($cases as $case => $send) {
             $this->client->getCookieJar()->clear();
-            [$method, $path, $status] = explode(' ', $case);
+            self::assertSame(1, preg_match('/^(\S+) (\S+) (\d{3})$/', $case, $parts), $case);
+            [, $method, $path, $status] = $parts;
             $response = $send();
 
             self::assertSame((int) $status, $response->getStatusCode(), $case.': '.(string) $response->getContent());

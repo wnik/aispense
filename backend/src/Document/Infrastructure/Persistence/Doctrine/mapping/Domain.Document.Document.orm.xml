@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Document\Domain\Document\Document" table="documents">
+        <indexes>
+            <index name="idx_documents_owner_id" columns="owner_id,id"/>
+            <index name="idx_documents_owner_status_id" columns="owner_id,status,id"/>
+            <index name="idx_documents_vendor_id" columns="vendor_id"/>
+            <index name="idx_documents_category_owner_status" columns="category_id,owner_id,status"/>
+        </indexes>
+        <unique-constraints>
+            <unique-constraint name="uniq_documents_owner_idempotency" columns="owner_id,idempotency_key"/>
+        </unique-constraints>
+
+        <id name="id" type="uuid_binary" column="id"/>
+        <field name="ownerId" type="integer" column="owner_id"/>
+        <field name="kind" type="tinyint" column="kind" enum-type="App\Document\Domain\Document\DocumentKind">
+            <options>
+                <option name="unsigned">true</option>
+                <option name="comment">receipt=1, invoice=2, bill=3</option>
+            </options>
+        </field>
+        <field name="status" type="tinyint" column="status">
+            <options>
+                <option name="unsigned">true</option>
+                <option name="comment">details_missing=1, complete=2 (reserved: reading=3, to_review=4)</option>
+            </options>
+        </field>
+        <field name="idempotencyKey" type="uuid_binary" column="idempotency_key"/>
+        <embedded name="file" class="App\Document\Domain\File\StoredFile" use-column-prefix="false"/>
+        <embedded name="details" class="App\Document\Domain\Document\ExpenseDetails" use-column-prefix="false"/>
+        <embedded name="extras" class="App\Document\Domain\Document\DocumentExtras" use-column-prefix="false"/>
+        <field name="createdAt" type="datetime_immutable" column="created_at" precision="6"/>
+        <field name="updatedAt" type="datetime_immutable" column="updated_at" precision="6"/>
+    </entity>
+</doctrine-mapping>

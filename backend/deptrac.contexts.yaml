@@ -26,10 +26,25 @@ deptrac:
           collectors:
               - type: classLike
                 value: ^App\\Identity\\Contract\\.*
+
+        - name: Document
+          collectors:
+              - type: classLike
+                value: ^App\\Document\\(?!Contract\\).*
+        - name: DocumentContract
+          collectors:
+              - type: classLike
+                value: ^App\\Document\\Contract\\.*
     ruleset:
         Shared: ~
         Identity:
             - IdentityContract
             - Shared
         IdentityContract:
+            - Shared
+        Document:
+            - DocumentContract
+            - IdentityContract
+            - Shared
+        DocumentContract:
             - Shared

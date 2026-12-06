@@ -3,22 +3,44 @@ parameters:
     app.jwt_cookie: !php/const App\Identity\Infrastructure\Security\SessionCookie::NAME
     # Who may read the API docs (security.yaml). Closed by default; public only in dev.
     app.api_docs_access: IS_AUTHENTICATED_FULLY
+    # The shared folder of uploaded files, the same for every replica (DOCUMENTS_DIR on the host).
+    app.documents_dir: '%kernel.project_dir%/var/documents'
+    # The calendar "today" of an expense date is checked against.
+    app.business_timezone: Europe/Warsaw
+    # How files are delivered: x_accel (nginx serves the file after the access check) or stream.
+    app.file_delivery: x_accel
 
 services:
     _defaults:
         autowire: true
         autoconfigure: true
+        bind:
+            string $documentsDir: '%app.documents_dir%'
+            string $businessTimezone: '%app.business_timezone%'
+            string $fileDelivery: '%app.file_delivery%'
 
     App\:
         resource: '../src/'
         exclude:
             - '../src/Kernel.php'
+            # Entities, value objects and ports: no services.
+            - '../src/*/Domain/'
             # Dev only, registered under when@dev.
             - '../src/Shared/Infrastructure/ApiDocs/'
+
+    # Domain ports and their adapters (the Domain folders are not scanned, so no automatic aliases).
+    App\Document\Domain\Document\DocumentRepository: '@App\Document\Infrastructure\Persistence\Doctrine\DoctrineDocumentRepository'
+    App\Document\Domain\Vendor\VendorRepository: '@App\Document\Infrastructure\Persistence\Doctrine\DoctrineVendorRepository'
+    App\Document\Domain\Category\CategoryRepository: '@App\Document\Infrastructure\Persistence\Doctrine\DoctrineCategoryRepository'
+    App\Document\Domain\Lines\DocumentLinesRepository: '@App\Document\Infrastructure\Persistence\Doctrine\DbalDocumentLinesRepository'
+    App\Document\Domain\File\FileStorage: '@App\Document\Infrastructure\Storage\LocalFileStorage'
+    App\Document\Domain\IdGenerator: '@App\Document\Infrastructure\Id\SymfonyUuidV7Generator'
+    App\Document\Domain\Clock: '@App\Document\Infrastructure\Clock\SystemClock'
 
 when@dev:
     parameters:
         app.api_docs_access: PUBLIC_ACCESS
+        app.file_delivery: stream
 
     services:
         _defaults:
@@ -29,8 +51,34 @@ when@dev:
             resource: '../src/Shared/Infrastructure/ApiDocs/'
 
 when@test:
+    parameters:
+        app.documents_dir: '%kernel.project_dir%/var/test-documents'
+
     services:
         # Records log entries so integration tests can assert on them.
         logger:
             class: App\Tests\Integration\Support\RecordingLogger
+            public: true
+
+        # No endpoint uses the contract in this feature; tests call it as the next feature will.
+        App\Document\Contract\ExpenseQuery:
+            alias: App\Document\Infrastructure\Contract\DbalExpenseQuery
+            public: true
+
+        # Records every SQL statement so tests can count queries per request and EXPLAIN them.
+        App\Tests\Integration\Support\QueryLog:
+            tags: [doctrine.middleware]
+
+        # Tests use up a limit through the application's own limiters, then expect a 429.
+        test.limiter.document_upload_user:
+            alias: limiter.document_upload_user
+            public: true
+        test.limiter.document_upload_ip:
+            alias: limiter.document_upload_ip
+            public: true
+        test.limiter.document_file_user:
+            alias: limiter.document_file_user
+            public: true
+        test.limiter.catalog_create_user:
+            alias: limiter.catalog_create_user
             public: true

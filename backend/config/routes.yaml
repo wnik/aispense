@@ -13,6 +13,89 @@ api_users_show_current:
     controller: App\Identity\Infrastructure\Http\ShowCurrentUserController
     methods: [GET]
 
+api_documents_upload:
+    path: /api/documents
+    controller: App\Document\Infrastructure\Http\UploadDocumentController
+    methods: [POST]
+
+api_documents_list:
+    path: /api/documents
+    controller: App\Document\Infrastructure\Http\ListDocumentsController
+    methods: [GET]
+
+# Before /api/documents/{id}, so "summary" is never read as an id.
+api_documents_summary:
+    path: /api/documents/summary
+    controller: App\Document\Infrastructure\Http\ShowDocumentSummaryController
+    methods: [GET]
+
+api_documents_show:
+    path: /api/documents/{id}
+    controller: App\Document\Infrastructure\Http\ShowDocumentController
+    methods: [GET]
+    requirements:
+        id: '[0-9a-f-]{36}'
+
+api_documents_update:
+    path: /api/documents/{id}
+    controller: App\Document\Infrastructure\Http\UpdateDocumentController
+    methods: [PATCH]
+    requirements:
+        id: '[0-9a-f-]{36}'
+
+api_documents_delete:
+    path: /api/documents/{id}
+    controller: App\Document\Infrastructure\Http\DeleteDocumentController
+    methods: [DELETE]
+    requirements:
+        id: '[0-9a-f-]{36}'
+
+api_documents_details_complete:
+    path: /api/documents/{id}/details
+    controller: App\Document\Infrastructure\Http\CompleteDocumentDetailsController
+    methods: [PUT]
+    requirements:
+        id: '[0-9a-f-]{36}'
+
+api_documents_lines_replace:
+    path: /api/documents/{id}/lines
+    controller: App\Document\Infrastructure\Http\ReplaceDocumentLinesController
+    methods: [PUT]
+    requirements:
+        id: '[0-9a-f-]{36}'
+
+api_documents_file_show:
+    path: /api/documents/{id}/file
+    controller: App\Document\Infrastructure\Http\ShowDocumentFileController
+    methods: [GET]
+    requirements:
+        id: '[0-9a-f-]{36}'
+
+api_categories_list:
+    path: /api/categories
+    controller: App\Document\Infrastructure\Http\ListCategoriesController
+    methods: [GET]
+
+api_categories_create:
+    path: /api/categories
+    controller: App\Document\Infrastructure\Http\CreateCategoryController
+    methods: [POST]
+
+api_vendors_list:
+    path: /api/vendors
+    controller: App\Document\Infrastructure\Http\ListVendorsController
+    methods: [GET]
+
+api_vendors_create:
+    path: /api/vendors
+    controller: App\Document\Infrastructure\Http\CreateVendorController
+    methods: [POST]
+
+api_currencies_list:
+    path: /api/currencies
+    controller: App\Document\Infrastructure\Http\ListCurrenciesController
+    methods: [GET]
+
 # Dev only: Swagger UI and the OpenAPI document. No other environment has these routes.
 when@dev:
     api_docs_ui:

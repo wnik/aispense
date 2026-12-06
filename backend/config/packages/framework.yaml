@@ -6,6 +6,32 @@ framework:
     handle_all_throwables: true
     php_errors:
         log: true
+    cache:
+        pools:
+            # Rate-limiter state shared by every replica (table cache_items).
+            cache.rate_limiter:
+                adapter: cache.adapter.doctrine_dbal
+    rate_limiter:
+        document_upload_user:
+            policy: token_bucket
+            limit: 200
+            rate: { interval: '1 minute', amount: 120 }
+            cache_pool: cache.rate_limiter
+        document_upload_ip:
+            policy: token_bucket
+            limit: 1000
+            rate: { interval: '1 minute', amount: 600 }
+            cache_pool: cache.rate_limiter
+        document_file_user:
+            policy: sliding_window
+            limit: 600
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+        catalog_create_user:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
 
 when@test:
     framework:

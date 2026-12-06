@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Document\Domain\Vendor\Vendor" table="vendors">
+        <indexes>
+            <index name="idx_vendors_owner_name_key" columns="owner_id,name_key,id"/>
+        </indexes>
+        <unique-constraints>
+            <unique-constraint name="uniq_vendors_owner_tax_id" columns="owner_id,tax_id"/>
+            <unique-constraint name="uniq_vendors_owner_untaxed_name" columns="owner_id,untaxed_name_key"/>
+        </unique-constraints>
+
+        <id name="id" type="uuid_binary" column="id"/>
+        <field name="ownerId" type="integer" column="owner_id"/>
+        <field name="name" type="string" column="name" length="200"/>
+        <field name="nameKey" type="string" column="name_key" length="200"/>
+        <field name="untaxedNameKey" type="string" column="untaxed_name_key" length="200" nullable="true"/>
+        <field name="taxId" type="string" column="tax_id" length="32" nullable="true"/>
+        <embedded name="address" class="App\Document\Domain\Vendor\Address" use-column-prefix="false"/>
+        <field name="createdAt" type="datetime_immutable" column="created_at" precision="6"/>
+    </entity>
+</doctrine-mapping>

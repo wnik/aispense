@@ -6,6 +6,9 @@ FROM php:8.5-cli-alpine AS dev
 RUN apk add --no-cache git unzip libzip-dev \
     && docker-php-ext-install pdo_mysql
 
+# Document uploads: one file of at most 10 MB per request (the body may carry a little more).
+COPY docker/php/zz-uploads.ini "$PHP_INI_DIR/conf.d/zz-uploads.ini"
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
@@ -27,6 +30,8 @@ RUN apk add --no-cache libzip-dev \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && echo "expose_php = Off" > "$PHP_INI_DIR/conf.d/zz-security.ini"
 
+COPY docker/php/zz-uploads.ini "$PHP_INI_DIR/conf.d/zz-uploads.ini"
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
@@ -38,6 +43,7 @@ COPY composer.json composer.lock* ./
 RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress
 
 COPY . .
-RUN mkdir -p var && chown -R www-data:www-data var
+# var/documents is where the shared documents folder is mounted; PHP-FPM writes there as www-data.
+RUN mkdir -p var/documents && chown -R www-data:www-data var
 
 EXPOSE 9000

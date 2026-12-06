@@ -113,8 +113,12 @@ final class OpenApiSpec
         return str_replace('"$dynamicRef": "#meta"', '"$ref": "#/$defs/schema"', $metaSchema);
     }
 
+    /**
+     * A JSON pointer segment in a URI fragment (RFC 6901 §6): "~" and "/" escaped, then
+     * percent-encoded, so that a path template such as /api/documents/{id} is a valid URI.
+     */
     private static function escape(string $segment): string
     {
-        return str_replace(['~', '/'], ['~0', '~1'], $segment);
+        return rawurlencode(str_replace(['~', '/'], ['~0', '~1'], $segment));
     }
 }

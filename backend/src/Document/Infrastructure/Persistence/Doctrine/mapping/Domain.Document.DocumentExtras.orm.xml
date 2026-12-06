@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <embeddable name="App\Document\Domain\Document\DocumentExtras">
+        <field name="documentNumber" type="string" column="document_number" length="64" nullable="true"/>
+        <embedded name="dates" class="App\Document\Domain\Document\DocumentDates" use-column-prefix="false"/>
+        <field name="paymentMethod" type="tinyint" column="payment_method" nullable="true" enum-type="App\Document\Domain\Document\PaymentMethod">
+            <options>
+                <option name="unsigned">true</option>
+                <option name="comment">cash=1, card=2, transfer=3, other=4</option>
+            </options>
+        </field>
+        <embedded name="placeOfPurchase" class="App\Document\Domain\Vendor\Address" column-prefix="pos_"/>
+        <embedded name="buyer" class="App\Document\Domain\Document\Buyer" column-prefix="buyer_"/>
+    </embeddable>
+</doctrine-mapping>

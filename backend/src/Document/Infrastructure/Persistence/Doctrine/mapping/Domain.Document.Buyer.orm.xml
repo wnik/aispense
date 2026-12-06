@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <embeddable name="App\Document\Domain\Document\Buyer">
+        <field name="name" type="string" column="name" length="200" nullable="true"/>
+        <field name="taxId" type="string" column="tax_id" length="32" nullable="true"/>
+        <embedded name="address" class="App\Document\Domain\Vendor\Address" use-column-prefix="false"/>
+    </embeddable>
+</doctrine-mapping>

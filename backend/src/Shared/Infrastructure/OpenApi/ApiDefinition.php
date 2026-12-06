@@ -45,6 +45,44 @@ use OpenApi\Attributes as OA;
                 content: new OA\JsonContent(ref: ApiError::class),
             ),
             new OA\Response(
+                response: 'Forbidden',
+                description: 'A state-changing request that did not come from the application origin (reason cross_origin_request).',
+                content: new OA\JsonContent(ref: ApiError::class),
+            ),
+            new OA\Response(
+                response: 'Conflict',
+                description: 'The request conflicts with the current state of the resource.',
+                content: new OA\JsonContent(ref: ApiError::class),
+            ),
+            new OA\Response(
+                response: 'PayloadTooLarge',
+                description: 'The request body or the file is larger than allowed.',
+                content: new OA\JsonContent(ref: ApiError::class),
+            ),
+            new OA\Response(
+                response: 'UnsupportedMediaType',
+                description: 'The file content is not one of the supported types.',
+                content: new OA\JsonContent(ref: ApiError::class),
+            ),
+            new OA\Response(
+                response: 'UnprocessableEntity',
+                description: 'The input breaks a rule; violations name each field (reason validation_failed).',
+                content: new OA\JsonContent(ref: ApiError::class),
+            ),
+            new OA\Response(
+                response: 'TooManyRequests',
+                description: 'The rate limit is exhausted (reason rate_limited).',
+                headers: [
+                    new OA\Header(
+                        header: 'Retry-After',
+                        description: 'Seconds to wait before retrying.',
+                        required: true,
+                        schema: new OA\Schema(type: 'string'),
+                    ),
+                ],
+                content: new OA\JsonContent(ref: ApiError::class),
+            ),
+            new OA\Response(
                 response: 'InternalServerError',
                 description: 'An unexpected error. The body never reveals its cause.',
                 content: new OA\JsonContent(ref: ApiError::class),

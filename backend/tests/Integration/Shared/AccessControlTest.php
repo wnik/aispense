@@ -20,6 +20,7 @@ final class AccessControlTest extends ApiTestCase
     private const string EMAIL = 'anna@example.com';
     private const string PUBLIC_ROUTE = 'api_sessions_create';
     private const array ANY_METHOD = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+    private const string SOME_ID = '01937a4e-0000-7000-8000-000000000000';
 
     #[Test]
     public function onlySigningInIsServedWithoutASession(): void
@@ -30,10 +31,11 @@ final class AccessControlTest extends ApiTestCase
 
         $swept = [];
         foreach ($router->getRouteCollection()->all() as $name => $route) {
-            self::assertStringNotContainsString('{', $route->getPath(), $name.' has a parameter the sweep cannot fill.');
+            $path = str_replace('{id}', self::SOME_ID, $route->getPath());
+            self::assertStringNotContainsString('{', $path, $name.' has a parameter the sweep cannot fill.');
             foreach ([] === $route->getMethods() ? self::ANY_METHOD : $route->getMethods() as $method) {
                 $this->client->getCookieJar()->clear();
-                $this->client->jsonRequest($method, $route->getPath(), ['email' => self::EMAIL, 'password' => self::PASSWORD]);
+                $this->client->jsonRequest($method, $path, ['email' => self::EMAIL, 'password' => self::PASSWORD]);
                 $swept[] = $method.' '.$route->getPath();
 
                 if (self::PUBLIC_ROUTE === $name) {
@@ -48,6 +50,8 @@ final class AccessControlTest extends ApiTestCase
         self::assertContains('DELETE /api/sessions/current', $swept);
         self::assertContains('GET /api/users/me', $swept);
         self::assertContains('GET /api/test/failure', $swept);
+        self::assertContains('GET /api/documents/{id}/file', $swept);
+        self::assertContains('PUT /api/documents/{id}/lines', $swept);
     }
 
     #[Test]

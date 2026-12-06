@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <embeddable name="App\Document\Domain\Document\DocumentDates">
+        <field name="issueDate" type="date_immutable" column="issue_date" nullable="true"/>
+        <field name="saleDate" type="date_immutable" column="sale_date" nullable="true"/>
+        <field name="dueDate" type="date_immutable" column="due_date" nullable="true"/>
+        <field name="periodFrom" type="date_immutable" column="period_from" nullable="true"/>
+        <field name="periodTo" type="date_immutable" column="period_to" nullable="true"/>
+    </embeddable>
+</doctrine-mapping>

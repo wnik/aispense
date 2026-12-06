@@ -29,16 +29,32 @@ final class OpenApiDocumentTest extends KernelTestCase
     }
 
     #[Test]
-    public function itListsTheThreeOperationsWithEveryStatus(): void
+    public function itListsEveryOperationWithEveryStatus(): void
     {
-        self::assertSame(
-            [
-                'POST /api/sessions' => ['204', '400', '401', '415', '500'],
-                'DELETE /api/sessions/current' => ['204', '401', '500'],
-                'GET /api/users/me' => ['200', '401', '500'],
-            ],
-            array_map(static fn (array $operation): array => array_map(strval(...), array_keys(self::array($operation['responses'] ?? null))), self::operations()),
-        );
+        $expected = [
+            'POST /api/sessions' => ['204', '400', '401', '415', '500'],
+            'DELETE /api/sessions/current' => ['204', '401', '500'],
+            'GET /api/users/me' => ['200', '401', '500'],
+            'POST /api/documents' => ['201', '200', '401', '403', '409', '413', '415', '422', '429', '500'],
+            'GET /api/documents' => ['200', '401', '422', '500'],
+            'GET /api/documents/summary' => ['200', '401', '500'],
+            'GET /api/documents/{id}' => ['200', '401', '404', '500'],
+            'PATCH /api/documents/{id}' => ['200', '401', '403', '404', '413', '422', '500'],
+            'DELETE /api/documents/{id}' => ['204', '401', '403', '404', '500'],
+            'PUT /api/documents/{id}/details' => ['200', '401', '403', '404', '413', '422', '500'],
+            'PUT /api/documents/{id}/lines' => ['200', '401', '403', '404', '409', '413', '422', '500'],
+            'GET /api/documents/{id}/file' => ['200', '401', '404', '422', '429', '500'],
+            'GET /api/categories' => ['200', '401', '500'],
+            'POST /api/categories' => ['201', '200', '401', '403', '404', '413', '422', '429', '500'],
+            'GET /api/vendors' => ['200', '401', '422', '500'],
+            'POST /api/vendors' => ['201', '200', '401', '403', '413', '422', '429', '500'],
+            'GET /api/currencies' => ['200', '401', '500'],
+        ];
+        $actual = array_map(static fn (array $operation): array => array_map(strval(...), array_keys(self::array($operation['responses'] ?? null))), self::operations());
+        ksort($expected);
+        ksort($actual);
+
+        self::assertSame($expected, $actual);
     }
 
     #[Test]
@@ -105,20 +121,41 @@ final class OpenApiDocumentTest extends KernelTestCase
     }
 
     #[Test]
-    public function onlySignOutAndTheCurrentUserRequireTheCookie(): void
+    public function everyOperationExceptSigningInRequiresTheCookie(): void
     {
         self::assertArrayNotHasKey('security', self::operation('POST /api/sessions'));
         self::assertArrayNotHasKey('security', OpenApiSpec::document());
-        self::assertSame([['sessionCookie' => []]], self::operation('DELETE /api/sessions/current')['security'] ?? null);
-        self::assertSame([['sessionCookie' => []]], self::operation('GET /api/users/me')['security'] ?? null);
+        foreach (self::operations() as $key => $operation) {
+            if ('POST /api/sessions' === $key) {
+                continue;
+            }
+            self::assertSame([['sessionCookie' => []]], $operation['security'] ?? null, $key);
+        }
     }
 
     #[Test]
     public function itHasNoTestOrDocsPath(): void
     {
         $paths = array_keys(self::array(OpenApiSpec::document()['paths'] ?? null));
+        sort($paths);
 
-        self::assertSame(['/api/sessions', '/api/sessions/current', '/api/users/me'], $paths);
+        self::assertSame(
+            [
+                '/api/categories',
+                '/api/currencies',
+                '/api/documents',
+                '/api/documents/summary',
+                '/api/documents/{id}',
+                '/api/documents/{id}/details',
+                '/api/documents/{id}/file',
+                '/api/documents/{id}/lines',
+                '/api/sessions',
+                '/api/sessions/current',
+                '/api/users/me',
+                '/api/vendors',
+            ],
+            $paths,
+        );
     }
 
     /**

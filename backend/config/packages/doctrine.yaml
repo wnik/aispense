@@ -1,6 +1,11 @@
 doctrine:
     dbal:
         url: '%env(resolve:DATABASE_URL)%'
+        types:
+            uuid_binary: App\Shared\Infrastructure\Persistence\Doctrine\UuidBinaryType
+            tinyint: App\Shared\Infrastructure\Persistence\Doctrine\TinyIntType
+        mapping_types:
+            tinyint: tinyint
     orm:
         # PHP 8.4+ native lazy objects (Doctrine ORM 3.x; Symfony 8 removed the lazy ghost proxies).
         enable_native_lazy_objects: true
@@ -15,3 +20,9 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Identity/Infrastructure/Security'
                 prefix: 'App\Identity\Infrastructure\Security'
                 alias: IdentitySecurity
+            Document:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Document/Infrastructure/Persistence/Doctrine/mapping'
+                prefix: 'App\Document'
+                alias: Document
