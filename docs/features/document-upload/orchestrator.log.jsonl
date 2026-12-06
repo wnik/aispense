@@ -122,3 +122,11 @@
 {"ts":"2026-12-06T13:17:44.625Z","event":"session-start","stage":"research","sessionId":"e388c7fc-cb48-44e8-b2ae-240692572692"}
 {"ts":"2026-12-06T13:19:52.904Z","event":"session-end","stage":"research","sessionId":"e388c7fc-cb48-44e8-b2ae-240692572692","endedBy":"completed","percent":32,"costUsd":0.4711839}
 {"ts":"2026-12-06T13:19:52.908Z","event":"stage-finished","stage":"research","status":"DONE"}
+{"ts":"2026-12-06T13:19:52.970Z","event":"committed","stage":"research"}
+{"ts":"2026-12-06T13:19:52.970Z","event":"awaiting-approval","stage":"research","artifact":"docs/features/document-upload/research.md"}
+{"ts":"2026-12-06T13:21:01.028Z","event":"revision-requested","from":"research"}
+{"ts":"2026-12-06T13:21:01.038Z","event":"branch","branch":"feature/document-upload"}
+{"ts":"2026-12-06T13:21:01.041Z","event":"session-begin","stage":"research","agent":"researcher","iteration":0}
+{"ts":"2026-12-06T13:21:01.411Z","event":"session-start","stage":"research","sessionId":"625aa2f9-59cd-4358-b406-8d86f8542da8"}
+{"ts":"2026-12-06T13:22:58.166Z","event":"session-end","stage":"research","sessionId":"625aa2f9-59cd-4358-b406-8d86f8542da8","endedBy":"completed","percent":35,"costUsd":0.49232449999999994}
+{"ts":"2026-12-06T13:22:58.170Z","event":"stage-finished","stage":"research","status":"DONE"}
