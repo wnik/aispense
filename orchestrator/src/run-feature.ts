@@ -2,7 +2,7 @@
 // aispense orchestrator: drives research → … → docs as a deterministic state machine.
 //
 //   npm run feature -- <feature> --task "<description>" [--repo-context "<text>"] [--auto] [--commit] [--max-cost 50]
-//   npm run feature -- <feature> --resume [--approve | --revise "<changes>"] [--reset-limits]
+//   npm run feature -- <feature> --resume [--approve | --revise "<changes>" [--from <stage>]] [--reset-limits]
 //   npm run feature -- <feature> --status
 //
 // Exit codes: 0 done, 1 halted or error, 2 waiting for a human (approval or answers).
@@ -22,7 +22,7 @@ import {
 } from './artifacts.ts';
 import { renderReadmeDiagram } from './diagram.ts';
 import { commitStage, ensureFeatureBranch } from './git.ts';
-import { APPROVAL_CHECKPOINT, LIMITS, ORDER, route, scopePath, stage, type StageId } from './pipeline.ts';
+import { APPROVAL_CHECKPOINT, LIMITS, ORDER, isStageId, route, scopePath, stage, type StageId } from './pipeline.ts';
 import { runSession, type RunnerConfig } from './runner.ts';
 import { featureDir, loadState, newState, saveState, type StageRun, type State } from './state.ts';
 
@@ -80,6 +80,29 @@ function makeLogger(feature: string) {
       .join(' ');
     console.log(`[${entry.ts.slice(11, 19)}] ${event}${detail ? ' ' + detail : ''}`);
   };
+}
+
+/**
+ * The human changes the requirements or the design: the run restarts at a design stage (research
+ * up to architecture) with the changes as input, every later stage runs again, and the design
+ * needs approval again. The task records the change so every later agent sees it.
+ */
+function reviseFrom(state: State, from: StageId, changes: string, log: (event: string, data?: Record<string, unknown>) => void): void {
+  state.queue = ORDER.slice(ORDER.indexOf(from));
+  state.architectureApproved = false;
+  state.pendingHandoff = {};
+  state.status = 'running';
+  state.task = `${state.task}\n\nChanged by the human reviewer on ${new Date().toISOString().slice(0, 10)}:\n${changes}`;
+  appendInput(
+    state,
+    from,
+    [
+      'The human reviewer changed the requirements or the design:',
+      changes,
+      `Revise docs/features/${state.feature}/${stage(from).artifact} so that it covers them (and the README diagram if it changes). Every later stage runs again after your revision.`,
+    ].join('\n'),
+  );
+  log('revision-requested', { from });
 }
 
 function appendInput(state: State, id: StageId, text: string): void {
@@ -316,6 +339,7 @@ async function main(): Promise<number> {
       resume: { type: 'boolean', default: false },
       approve: { type: 'boolean', default: false },
       revise: { type: 'string' },
+      from: { type: 'string' },
       'reset-limits': { type: 'boolean', default: false },
       status: { type: 'boolean', default: false },
       'max-cost': { type: 'string' },
@@ -337,6 +361,11 @@ async function main(): Promise<number> {
 
   if (values.revise !== undefined && (values.approve || values.revise.trim() === '')) {
     console.error('--revise needs a description of the changes and cannot be combined with --approve.');
+    return 1;
+  }
+  const revisable = ORDER.slice(0, ORDER.indexOf(APPROVAL_CHECKPOINT) + 1);
+  if (values.from !== undefined && (values.revise === undefined || !isStageId(values.from) || !revisable.includes(values.from))) {
+    console.error(`--from goes with --revise and names a design stage: ${revisable.join(', ')}.`);
     return 1;
   }
 
@@ -361,26 +390,20 @@ async function main(): Promise<number> {
   const log = makeLogger(feature);
   const cfg = runnerConfig(values.model);
 
+  if (values.revise !== undefined) {
+    const from = values.from ?? (state.status === 'awaiting-approval' ? APPROVAL_CHECKPOINT : undefined);
+    if (state.status === 'done' || from === undefined || !isStageId(from)) {
+      console.error(state.status === 'done' ? `Feature "${feature}" is done; start a new feature instead.` : 'Outside the architecture approval, --revise needs --from <stage>.');
+      return 1;
+    }
+    reviseFrom(state, from, values.revise, log);
+  }
+
   switch (state.status) {
     case 'done':
       console.log(`Feature "${feature}" is already done.`);
       return 0;
     case 'awaiting-approval':
-      if (values.revise !== undefined) {
-        // The human asks for changes instead of approving: the architect revises, then it waits again.
-        state.queue = ORDER.slice(ORDER.indexOf(APPROVAL_CHECKPOINT));
-        appendInput(
-          state,
-          APPROVAL_CHECKPOINT,
-          [
-            'The human reviewer did not approve the architecture and asked for these changes:',
-            values.revise,
-            `Revise docs/features/${feature}/architecture.md (and the README diagram if it changes) so that it meets them. Every later stage runs after your revision.`,
-          ].join('\n'),
-        );
-        log('architecture-revision-requested');
-        break;
-      }
       if (!values.approve) {
         console.log(`Waiting for architecture approval: review docs/features/${feature}/architecture.md, then run with --resume --approve.`);
         return 2;
