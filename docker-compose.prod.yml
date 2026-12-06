@@ -86,6 +86,9 @@ services:
             - "443:443"
         volumes:
             - tls_certs:/etc/nginx/certs
+            # The uploaded documents, read-only: nginx serves a file only after the backend has
+            # checked access and answered with X-Accel-Redirect to an internal location.
+            - ${DOCUMENTS_DIR:-./storage/documents}:/app/var/documents:ro
         depends_on:
             - backend
 

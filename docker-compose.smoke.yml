@@ -36,13 +36,18 @@ services:
             migrate:
                 condition: service_completed_successfully
 
+    # Documents in a throwaway volume (removed by `down -v`), never the real host folder.
     backend:
+        volumes:
+            - smoke_documents:/app/var/documents
         depends_on:
             smoke-setup:
                 condition: service_completed_successfully
 
     frontend:
         ports: !reset []
+        volumes:
+            - smoke_documents:/app/var/documents:ro
 
     smoke:
         image: curlimages/curl:8.17.0
@@ -60,3 +65,6 @@ services:
         depends_on:
             frontend:
                 condition: service_started
+
+volumes:
+    smoke_documents:
