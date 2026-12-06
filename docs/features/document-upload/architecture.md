@@ -72,8 +72,12 @@ MySQL 8.4                     users (Identity) | documents, vendors, categories,
   `src/features/categories` + `src/features/vendors` (pickers) (NFR-25, FR-5..FR-23).
 - **Added** backend context `Document` (documents with status, vendors, two-level categories,
   items, VAT lines; storage port) and its `Contract: ExpenseQuery` (FR-25, sums by a category
-  including its subcategories, NFR-39); the edge
-  `Document → Identity Contract (CurrentUser)` (FR-24, NFR-1).
+  including its subcategories, NFR-39), drawn with a dotted "implements" edge; the new node
+  `Identity Contract: CurrentUser` (dotted "implements" from Identity) and the edge
+  `Document → Identity Contract` (FR-24, NFR-1); `Document → Shared kernel` and `Document → MySQL`.
+- **Added** frontend edges through public APIs: `app → uploads`, `app → documents`,
+  `uploads → documents`, `documents → categories + vendors`, and each module → `src/shared`
+  (ADR-17).
 - **Added** data store "Shared documents folder `/app/var/documents`" with a write edge from
   the Document context's filesystem adapter and a read edge from nginx's internal location
   (FR-26, FR-27, FR-43).
@@ -309,7 +313,9 @@ app ──► uploads ──► documents ──► categories
   `DocumentKind`, `DocumentsState`.
 - `types.ts`: `DocumentKind = 'receipt' | 'invoice' | 'bill'`; `DocumentStatus = 'details_missing' | 'complete' | (string & {})`;
   `STATUS_LABELS` + `statusLabel(status)` (unknown → "Processing", NFR-38); `PaymentMethod`, `VatRate`
-  string unions; DTOs exactly as `## Data contracts` (`DocumentSummaryDto`, `DocumentDto`,
+  string unions; `UnitOfMeasure = 'pcs' | 'kg' | 'g' | 'l' | 'ml' | 'kWh' | 'm3' | 'h' | 'service' | 'other'`
+  with `UNIT_LABELS` (Polish display labels: "szt.", "kg", "g", "l", "ml", "kWh", "m³", "godz.",
+  "usł.", "inne"; the API value is the key, FR-46); DTOs exactly as `## Data contracts` (`DocumentSummaryDto`, `DocumentDto`,
   `DocumentPageDto`, `SummaryDto`, `CurrencyDto`, `ItemDto`, `VatLineDto`); money and quantities
   are `string`, never `number` (NFR-19); inputs `DetailsInput`, `ExtrasInput`, `LinesInput`;
   `LIST_PAGE_SIZE = 25`.
@@ -349,17 +355,49 @@ app ──► uploads ──► documents ──► categories
   with file view/download links, kind select, sections below, delete), `DetailsForm` (amount
   `TextField inputMode="decimal"`, currency `ComboBox` default PLN, `DateField max=today`,
   `VendorPicker`, `CategoryPicker`), `ExtrasForm` (collapsed disclosure: number, dates, period,
-  payment method, place, buyer), `LinesEditor` (`ReorderableList` with Move up/down buttons,
-  item fields, VAT lines table, difference text), `DeleteDocumentDialog` (names the document).
+  payment method, place, buyer), `LinesEditor` (`ReorderableList` with Move up/down buttons;
+  per item: description, quantity `TextField inputMode="decimal"`, unit `Select` over
+  `UNIT_LABELS` with "None", unit price, discount (optional, empty = 0), line total as printed,
+  VAT rate `Select`, `CategoryPicker` with the placeholder "Document category" (empty = the
+  document's category); client hints use the same round-half-up bound as the server on `bigint`
+  minor units (`0 ≤ discount ≤ bound`, `0 ≤ line total ≤ bound`), never an equality check;
+  VAT lines table; difference text), `DeleteDocumentDialog` (names the document).
   Forms: client checks mirror the server for messages; server violations shown on fields; focus
   to the first error; submit disabled while saving (NFR-20, NFR-21).
 
-### `src/features/categories/` — new (FR-35)
+### `src/features/categories/` — new (FR-35, FR-45, FR-47, NFR-20)
 
-`index.ts`: `CategoryPicker`, `categoriesReducer`, `categoriesSaga`. `api.ts`: `fetchCategories`,
-`createCategory(name)`. Sagas: `takeLeading(categoriesRequested)` (loaded once per session),
-`takeLeading(categoryCreateRequested)` → adds to state, selects it. `CategoryPicker`: `Select`
-grouped "System" / "Yours" + "Add category" inline form. Resets on `sessionEnded`.
+- `index.ts`: `CategoryPicker`, `categoriesReducer`, `categoriesSaga`, type `CategoryRef`
+  (`{ id, name, system, parent: { id, name } | null }`, the shape inside document DTOs).
+- `types.ts`: `CategoryDto { id; name; parentId: string | null; system: boolean }` (exactly
+  `GET /categories`); `CategoryNode { category: CategoryDto; children: CategoryDto[] }`;
+  `CategoriesState { items: EntityState<CategoryDto, string>; status; error; create { status, fieldErrors, error } }`.
+- `categoryLabels.ts`: `SYSTEM_CATEGORY_LABELS` — the 56 system names (stable keys) → Polish
+  labels (e.g. `fuel` → "Paliwo", `transport` → "Transport", `taxes and fees` → "Podatki i
+  opłaty"); `categoryLabel(dto)` uses the map for system rows and falls back to the name, own
+  categories show their own name. The one owner of category display text.
+- `api.ts`: `fetchCategories(signal)`, `createCategory({ name, parentId })` (returns the DTO and
+  whether it was created, 201, or already existed, 200).
+- `redux/actions.ts`: `categoriesRequested`, `categoriesLoaded`, `categoriesFailed`,
+  `categoryCreateRequested({ name, parentId })`, `categoryCreated`, `categoryCreateRejected`,
+  `categoryCreateFailed`.
+- `redux/reducer.ts`: `createSlice` + `createEntityAdapter` (`upsertOne` on create, so a 200
+  "already existed" does not duplicate); resets on `sessionEnded`.
+- `redux/selectors.ts` (memoised): `selectCategoryTree` (`CategoryNode[]`: system top-level in
+  seed order, then own top-level by label; children system first, then own), `selectTopLevelCategories`
+  (for the parent select), `selectCategoryLabel(id)` ("Paliwo — Transport" for a subcategory, the
+  label for a top-level one).
+- `redux/sagas.ts`: `takeLeading(categoriesRequested)` loads once per session (skips when loaded);
+  `takeLeading(categoryCreateRequested)` → 201/200 `categoryCreated` (the picker selects it), 422 →
+  field errors on `name` / `parentId`, 404 → "The parent category no longer exists" and reload.
+- `components/CategoryPicker`: react-aria `ComboBox` with one `Section` per top-level category
+  (the top-level itself selectable as the section's first option, subcategories shown as
+  "label — parent"); `aria-label` of each option names its level ("Transport, main category",
+  "Paliwo, subcategory of Transport"); in-memory "contains" filter on the label and the parent
+  label (≤ 256 options, no request per keystroke); "Add category" opens `AddCategoryForm`.
+- `components/AddCategoryForm`: name `TextField` (1–50) and an optional parent `Select` over the
+  top-level categories with "None: top-level" first; server errors on their fields; focus to the
+  first error.
 
 ### `src/features/vendors/` — new (FR-36, FR-37)
 
@@ -391,14 +429,19 @@ NIP errors from the server on their fields.
 ### nginx (`frontend/nginx.conf`, FE implementer, T-27)
 
 ```nginx
+# top of the file = http context (copied to /etc/nginx/conf.d/default.conf)
+map $uri $document_csp {
+    ~*\.pdf$ "default-src 'none'; frame-ancestors 'none'";                     # sandbox would block the PDF viewer
+    default  "default-src 'none'; img-src 'self'; frame-ancestors 'none'; sandbox";
+}
 client_max_body_size 11m;                 # 10 MB file + form fields; nginx 413 is mapped by the client
 client_body_buffer_size 128k;             # bodies above spool to nginx temp disk, not memory
 location /api/ { ... fastcgi_request_buffering on (default); fastcgi_read_timeout 60s; }
 location /_documents/ {
-    internal;
+    internal;                             # a direct request answers 404
     alias /app/var/documents/;
     add_header X-Content-Type-Options nosniff always;
-    add_header Content-Security-Policy "default-src 'none'; img-src 'self'; plugin-types application/pdf; sandbox" always;
+    add_header Content-Security-Policy $document_csp always;
     add_header Cache-Control "private, no-store" always;
 }
 location /assets/ { add_header Cache-Control "public, max-age=31536000, immutable"; }
@@ -416,11 +459,14 @@ location /assets/ { add_header Cache-Control "public, max-age=31536000, immutabl
 | status | details_missing=1, complete=2 (reserved by document-ocr: reading=3, to_review=4) |
 | payment_method | cash=1, card=2, transfer=3, other=4 |
 | vat_rate | 23→1, 8→2, 5→3, 0→4, zw→5, np→6 |
+| unit (item, optional) | pcs=1, kg=2, g=3, l=4, ml=5, kWh=6, m3=7, h=8, service=9, other=10; API strings exactly as written (`"kWh"` case-sensitive); any other string → 422 `items[i].unit` |
 | Amount | decimal string `^\d{1,13}(\.\d{1,3})?$`, > 0, digits ≤ currency minor unit, ≤ 999 999 999 999 minor |
 | Quantity | decimal string, > 0, ≤ 3 digits, ≤ 999 999 999.999 |
+| Item amounts | `unitPrice`, `lineTotal`, `discount` (optional, absent = `"0"`): decimal strings ≥ 0 in the document currency's digits; `bound` = round half up of quantity × unit price in minor units (integer arithmetic, `LineAmountBound`); `0 ≤ discount ≤ bound`, `0 ≤ lineTotal ≤ bound`; the line total is stored as printed, never recomputed (FR-46, Q-12 (b)) |
+| Categories | exactly two levels; 56 system categories (18 top-level, 38 subcategories, list in research.md "System taxonomy"); name unique among siblings of the same owner, case- and accent-insensitive (`utf8mb4_0900_ai_ci`); an own name may not repeat a visible system name in the same scope (Q-13) |
 | Page size | `limit` default 25, max 100 (documents); vendors default 10, max 20 |
-| Text bounds | vendor/buyer name 200, tax id 32, document number 64, street 200, postal code 16, city 100, country 2, item description 1–200, unit 16, category 1–50, file display name 255 |
-| Bounds | 200 items, 10 VAT lines per document; 200 own categories per user; JSON body 256 KiB |
+| Text bounds | vendor/buyer name 200, tax id 32, document number 64, street 200, postal code 16, city 100, country 2, item description 1–200, category 1–50, file display name 255 |
+| Bounds | 200 items, 10 VAT lines per document; 200 own categories per user (`GET /categories` ≤ 256 rows); JSON body 256 KiB |
 | "Today" | `Europe/Warsaw` |
 
 ### Endpoints (all under `/api`, cookie `__Host-jwt`, JSON unless noted)
@@ -433,19 +479,22 @@ location /assets/ { add_header Cache-Control "public, max-age=31536000, immutabl
 | `GET /documents/{id}` | — | 200 `Document` (with `items`, `vatLines`) | 401, 404 |
 | `PATCH /documents/{id}` | merge-patch: `kind`, `documentNumber`, `issueDate`, `saleDate`, `dueDate`, `billingPeriod {from,to}`, `paymentMethod`, `placeOfPurchase Address`, `buyer {name,taxId,address}` (null clears) | 200 `Document` | 401, 403, 404, 413, 422 |
 | `PUT /documents/{id}/details` | `{ amount, currency? (default "PLN"), expenseDate, vendorId, categoryId }` all required except currency | 200 `Document` (status `complete`) | 401, 403, 404 (document, vendor, category), 413, 422 |
-| `PUT /documents/{id}/lines` | `{ items: [{description, quantity, unit?, unitPrice, lineTotal, vatRate?, categoryId?}], vatLines: [{rate, net, vat, gross}] }` | 200 `Document` | 401, 403, 404, 409 `document_currency_missing`, 413, 422 |
+| `PUT /documents/{id}/lines` | `{ items: [{description, quantity, unit? (enum above), unitPrice, discount?, lineTotal, vatRate?, categoryId? (either level)}], vatLines: [{rate, net, vat, gross}] }` | 200 `Document` | 401, 403, 404 (document; any item category not visible), 409 `document_currency_missing`, 413, 422 (incl. `items[i].discount`, `items[i].lineTotal` above the bound, `items[i].unit`) |
 | `GET /documents/{id}/file` | `disposition=inline\|attachment` (default inline) | 200, empty body + `X-Accel-Redirect: /_documents/<key>` (prod/test) or the bytes (dev); headers below | 401, 404, 422, 429 |
 | `DELETE /documents/{id}` | — | 204 | 401, 403, 404 |
-| `GET /categories` | — | 200 `{ items: [{id, name, system}] }` (system first, then own by name) | 401 |
-| `POST /categories` | `{ name }` | 201 `Category`; existing name 200 | 401, 403, 413, 422 (incl. limit), 429 |
+| `GET /categories` | — | 200 `{ items: [{id, name, parentId: string\|null, system}] }` (system first in seed order, parents before children; then own by name; ≤ 256) | 401 |
+| `POST /categories` | `{ name, parentId? }` (absent/null = top-level) | 201 `{id, name, parentId, system: false}` + `Location`; the same own name in the same scope 200 with the existing one | 401, 403, 404 (`parentId` not visible), 413, 422 (`name`: taken by a system category in that scope; `parentId`: parent is a subcategory (too deep); limit of 200 reached), 429 |
 | `GET /vendors` | `q` (prefix, ≤ 200), `limit`, `cursor` | 200 `{ items: [{id, name, taxId}], nextCursor }` | 401, 422 |
 | `POST /vendors` | `{ name, taxId?, address? }` | 201 `Vendor`; existing (same tax id, or same name without tax id) 200 | 401, 403, 413, 422, 429 |
 | `GET /currencies` | — | 200 `{ items: [{code, minorDigits}] }`, `Cache-Control: private, max-age=86400` | 401 |
 
 File response headers: `Content-Type` from the stored media type, `Content-Disposition`
 (`HeaderUtils::makeDisposition` with an ASCII fallback of the sanitised display name, else
-`document.<ext>`), `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`,
-`Cache-Control: private, no-store`; nginx repeats the last three in the internal location (NFR-9).
+`document.<ext>`), `X-Content-Type-Options: nosniff`, `Content-Security-Policy` per type
+(images: `default-src 'none'; img-src 'self'; frame-ancestors 'none'; sandbox`; PDF:
+`default-src 'none'; frame-ancestors 'none'`, because browsers refuse to render a sandboxed PDF),
+`Cache-Control: private, no-store`; nginx repeats the last three in the internal location with the
+same values (NFR-9). `FileResponseFactory` owns the PHP side of this rule (one method per media type).
 
 ### Representations
 
@@ -454,8 +503,9 @@ File response headers: `Content-Type` from the stored media type, `Content-Dispo
 { "id": "0193a…", "status": "complete", "kind": "receipt", "uploadedAt": "2026-12-06T10:15:00+00:00",
   "fileName": "IMG_0012.jpg", "contentType": "image/jpeg",
   "expenseDate": "2026-12-05", "amount": "123.45", "currency": "PLN",
-  "vendor": { "id": "…", "name": "Biedronka" }, "category": { "id": "…", "name": "groceries", "system": true } }
-// drafts: expenseDate, amount, currency, vendor, category are null
+  "vendor": { "id": "…", "name": "Biedronka" },
+  "category": { "id": "…", "name": "groceries", "system": true, "parent": { "id": "…", "name": "food" } } }
+// drafts: expenseDate, amount, currency, vendor, category are null; a top-level category has "parent": null
 
 // Document (detail) = DocumentSummary fields +
 { "updatedAt": "…", "sizeBytes": 183344,
@@ -463,8 +513,9 @@ File response headers: `Content-Type` from the stored media type, `Content-Dispo
   "documentNumber": "FV/2026/12/0123"|null, "issueDate": null, "saleDate": null, "dueDate": null,
   "billingPeriod": { "from": "2026-11-01", "to": "2026-11-30" }|null, "paymentMethod": "card"|null,
   "placeOfPurchase": Address|null, "buyer": { "name": "…", "taxId": "…"|null, "address": Address|null }|null,
-  "items": [ { "id": "…", "position": 1, "description": "Mleko 2%", "quantity": "2", "unit": "szt.",
-               "unitPrice": "3.49", "lineTotal": "6.98", "vatRate": "5", "category": { "id": "…", "name": "…" }|null } ],
+  "items": [ { "id": "…", "position": 1, "description": "Mleko 2%", "quantity": "2", "unit": "pcs"|null,
+               "unitPrice": "3.49", "discount": "0.50", "lineTotal": "6.48", "vatRate": "5"|null,
+               "category": { "id": "…", "name": "…", "system": true, "parent": { "id": "…", "name": "…" }|null }|null } ],
   "vatLines": [ { "rate": "23", "net": "100.00", "vat": "23.00", "gross": "123.00" } ] }
 
 // Address
@@ -491,10 +542,17 @@ base64url of `{"v":1,"k":"<name_key>","id":"<uuid>"}`.
 
 All tables `ENGINE=InnoDB DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_0900_ai_ci`.
 
-**categories**: `id BINARY(16) PK`, `owner_id INT NULL` (NULL = system), `name VARCHAR(50) NOT NULL`,
-`created_at DATETIME(6)`. `uniq_categories_owner_name (owner_id, name)`. Seed: the nine system
-rows with fixed UUID v7 literals (groceries, restaurants, transport, utilities, housing, health,
-entertainment, shopping, other); `down()` deletes them with the table.
+**categories** (two levels, ADR-18): `id BINARY(16) PK`, `owner_id INT NULL` (NULL = system),
+`parent_id BINARY(16) NULL` (NULL = top-level), `sibling_scope BINARY(16) NOT NULL` (= `parent_id`,
+or the nil UUID `0x000…0` for a top-level category; written by the domain, never by input),
+`name VARCHAR(50) NOT NULL`, `created_at DATETIME(6) NOT NULL`.
+`uniq_categories_owner_scope_name (owner_id, sibling_scope, name)` (sibling rule for own
+categories; `ref_or_null` for the visible-categories list), `idx_categories_parent_id (parent_id)`
+(FK and scope expansion). FK `parent_id → categories(id) ON DELETE RESTRICT`. Depth is enforced in
+the domain (a parent must have `parent_id IS NULL`; categories are never moved). Seed: the 56
+system rows (18 top-level, 38 subcategories, research.md "System taxonomy") with fixed UUID v7
+literals, all top-level rows first, then the subcategories with their parent's literal;
+`down()` deletes the subcategories, then the top-level rows, then drops the table.
 
 **vendors**: `id BINARY(16) PK`, `owner_id INT NOT NULL`, `name VARCHAR(200)`, `name_key VARCHAR(200)`,
 `untaxed_name_key VARCHAR(200) NULL` (= `name_key` only when `tax_id` IS NULL), `tax_id VARCHAR(32) NULL`,
@@ -516,12 +574,15 @@ entertainment, shopping, other); `down()` deletes them with the table.
 `created_at DATETIME(6)`, `updated_at DATETIME(6)`.
 Indexes: `idx_documents_owner_id (owner_id, id)`, `idx_documents_owner_status_id (owner_id, status, id)`,
 `uniq_documents_owner_idempotency (owner_id, idempotency_key)`, `idx_documents_vendor_id (vendor_id)`,
-`idx_documents_category_id (category_id)`. FKs: `vendor_id → vendors(id) ON DELETE RESTRICT`,
+`idx_documents_category_owner_status (category_id, owner_id, status)` (serves the FK and the
+contract's `owner_id = ? AND status = 2 AND category_id IN (…)`, one range per id). FKs: `vendor_id → vendors(id) ON DELETE RESTRICT`,
 `category_id → categories(id) ON DELETE RESTRICT`. No FK to `users` (another context's table; ADR-9).
 
 **document_items**: `id BINARY(16) PK`, `document_id BINARY(16) NOT NULL`, `position SMALLINT UNSIGNED`,
-`description VARCHAR(200)`, `quantity_milli BIGINT`, `unit VARCHAR(16) NULL`, `unit_price_minor BIGINT`,
-`line_total_minor BIGINT`, `vat_rate TINYINT UNSIGNED NULL COMMENT '23=1, 8=2, 5=3, 0=4, zw=5, np=6'`,
+`description VARCHAR(200)`, `quantity_milli BIGINT`,
+`unit TINYINT UNSIGNED NULL COMMENT 'pcs=1, kg=2, g=3, l=4, ml=5, kWh=6, m3=7, h=8, service=9, other=10'`,
+`unit_price_minor BIGINT`, `discount_minor BIGINT NOT NULL DEFAULT 0`,
+`line_total_minor BIGINT` (as printed), `vat_rate TINYINT UNSIGNED NULL COMMENT '23=1, 8=2, 5=3, 0=4, zw=5, np=6'`,
 `category_id BINARY(16) NULL`. `uniq_document_items_document_position (document_id, position)`,
 `idx_document_items_category_id (category_id)`; FKs `document_id → documents ON DELETE CASCADE`,
 `category_id → categories ON DELETE RESTRICT`.
@@ -562,16 +623,27 @@ User selects 100 files ─► UploadDropZone: fileRegistry.register → filesSel
 → one keyset query each → `{items, nextCursor}` → "Load more" sends `cursor`; focus moves to the
 first new row; the `VirtualList` keeps the DOM bounded.
 
-**Complete details (FR-14..FR-16, FR-35..FR-37)**: open detail → `GET /api/documents/{id}`,
-`GET /api/categories` (once), `GET /api/currencies` (once) → vendor typing → debounced
-`GET /api/vendors?q=` (previous aborted) → optional `POST /api/vendors` / `POST /api/categories`
-→ `PUT /api/documents/{id}/details` → BE: transaction { load owned, vendor owned, category
-accessible, completeDetails(today Europe/Warsaw), UPDATE } → 200 `Document` → list entry and
-count update. 422 → field errors, focus to the first.
+**Complete details (FR-14..FR-16, FR-35..FR-37, FR-45, FR-47)**: open detail →
+`GET /api/documents/{id}`, `GET /api/categories` (once per session; flat rows with `parentId`,
+built into the tree by `selectCategoryTree`), `GET /api/currencies` (once) → vendor typing →
+debounced `GET /api/vendors?q=` (previous aborted) → category typing filters the tree in memory
+(no request) → optional `POST /api/vendors` / `POST /api/categories {name, parentId}` (BE: parent
+visible and top-level? → own count → same name in scope? → insert ignore → 201 new / 200 existing;
+422 name taken by a system category or too deep; 404 parent) → the picker selects the result →
+`PUT /api/documents/{id}/details` → BE: transaction { load owned, vendor owned, category
+accessible (either level), completeDetails(today Europe/Warsaw), UPDATE } → 200 `Document`
+(category with its parent) → list entry and count update. 422 → field errors, focus to the first.
 
 **Optional data and lines**: `PATCH /api/documents/{id}` (extras, kind) and
-`PUT /api/documents/{id}/lines` (transaction: lock row, categories `IN` check, delete + batch
-insert items and VAT lines, touch) → 200 `Document`; the UI shows the items' difference.
+`PUT /api/documents/{id}/lines` (domain: units from the enum, discount and line total within
+`LineAmountBound`; transaction: lock row, categories `IN` check (either level, visible), delete +
+batch insert items and VAT lines, touch) → 200 `Document`; the UI shows the items' difference
+(total minus the sum of the printed line totals).
+
+**Category sums for later features (NFR-39, contract only)**: `ExpenseQuery::documentTotals` /
+`itemTotals(owner, categoryId)` → `CategoryRepository::scopeOf()` (one query: the id and, for a
+top-level id, its subcategories) → one aggregate query `… status = 2 AND category_id IN (scope)
+GROUP BY currency` → `list<CurrencyTotal>`. No endpoint calls it in this run.
 
 **View / download (FR-22, FR-43)**: link `/api/documents/{id}/file?disposition=attachment`
 (cookie sent by the browser) → BE: owner check (one PK query), rate limit → prod: empty 200 with
@@ -594,8 +666,10 @@ Peak 1 000 req/s across the API. Assumed mix: list 30 % (300/s), summary 15 % (1
 (120/s), vendors/categories/currencies 8 % (80/s). Upload payload median 1.5 MB, max 10 MB →
 ~225 MB/s ingress at peak. Growth: 100 000 users × ~20 documents/month ≈ 2 M documents/month
 (24 M/year, ~600 B/row + indexes ≈ 25 GB/year), items ≈ 5 per document (≈ 120 M rows/year,
-≈ 20 GB), VAT lines ≈ 1.5 per document, vendors ≈ 50 per user (5 M), categories ≤ 200 per user;
-files ≈ 3 TB/year in the shared folder.
+≈ 20 GB), VAT lines ≈ 1.5 per document, vendors ≈ 50 per user (5 M), categories 56 system rows
+plus ≤ 200 own per user (realistically < 20, ≈ 2 M rows at most); files ≈ 3 TB/year in the shared
+folder. The hierarchy, unit enum and discount add 3 columns and one index, no extra rows or queries
+per request (the list adds one `eq_ref` join).
 
 ### Hot paths (every query has its index; p95 server budget)
 
@@ -603,9 +677,9 @@ Every authenticated request first runs `SELECT id FROM users WHERE email = ?` (`
 
 | Path | Queries (after the user lookup) | Index | Budget / expected |
 |---|---|---|---|
-| `GET /documents` | 1: `SELECT d.…, v.name, c.name, c.owner_id FROM documents d LEFT JOIN vendors v ON v.id=d.vendor_id LEFT JOIN categories c ON c.id=d.category_id WHERE d.owner_id=? [AND d.status=?] [AND d.id<?] ORDER BY d.id DESC LIMIT n+1` | `idx_documents_owner_id` / `idx_documents_owner_status_id` (range, backward), joins on PKs (`eq_ref`) | 200 ms / < 15 ms |
+| `GET /documents` | 1: `SELECT d.…, v.name, c.name, c.owner_id, p.id, p.name FROM documents d LEFT JOIN vendors v ON v.id=d.vendor_id LEFT JOIN categories c ON c.id=d.category_id LEFT JOIN categories p ON p.id=c.parent_id WHERE d.owner_id=? [AND d.status=?] [AND d.id<?] ORDER BY d.id DESC LIMIT n+1` | `idx_documents_owner_id` / `idx_documents_owner_status_id` (range, backward), joins on PKs (`eq_ref`) | 200 ms / < 15 ms |
 | `GET /documents/summary` | 1: `SELECT COUNT(*) FROM (SELECT 1 FROM documents WHERE owner_id=? AND status=1 LIMIT 10001) t` | `idx_documents_owner_status_id` covering, ≤ 10 001 entries | 200 ms / < 10 ms |
-| `GET /documents/{id}` | 3: document + vendor + category by PK; items `WHERE document_id=? ORDER BY position` (+ category join); VAT lines same | PK; `uniq_document_items_document_position`; `uniq_document_vat_lines_document_position` | 200 ms / < 15 ms |
+| `GET /documents/{id}` | 3: document + vendor + category + parent category by PK; items `WHERE document_id=? ORDER BY position` (+ category and parent joins by PK); VAT lines same | PK; `uniq_document_items_document_position`; `uniq_document_vat_lines_document_position` | 200 ms / < 15 ms |
 | `POST /documents` | limiter state 2 × (select + upsert) on `cache_items`; `SELECT … WHERE owner_id=? AND idempotency_key=?`; `INSERT` | `cache_items` PK; `uniq_documents_owner_idempotency` | 300 ms after the last byte / sha256 + copy of 10 MB ≈ 60 ms, DB < 10 ms |
 | `PUT …/details` | document by PK + owner; vendor by PK + owner; category by PK (owner or NULL); `UPDATE` | PKs | 300 ms / < 20 ms |
 | `PUT …/lines` | `SELECT … FOR UPDATE` by PK; categories `WHERE id IN (≤200)`; 2 `DELETE … WHERE document_id=?`; 2 multi-row `INSERT`; `UPDATE` — 7 queries for 1 or 200 items | PK, `uniq_*_document_position` | 300 ms / < 40 ms |
@@ -613,11 +687,15 @@ Every authenticated request first runs `SELECT id FROM users WHERE email = ?` (`
 | `GET …/file` | limiter (2 queries); document by PK + owner | PK | 200 ms / < 10 ms (bytes by nginx `sendfile`) |
 | `GET /vendors?q=` | `WHERE owner_id=? AND name_key LIKE 'q%' [AND (name_key,id) > (?,?)] ORDER BY name_key, id LIMIT n+1` | `idx_vendors_owner_name_key` | 200 ms / < 10 ms |
 | `POST /vendors` | `INSERT IGNORE`; select by `(owner_id, tax_id)` or `(owner_id, untaxed_name_key)` | the two unique indexes | 300 ms / < 10 ms |
-| `GET /categories` | `WHERE owner_id=? OR owner_id IS NULL ORDER BY owner_id IS NOT NULL, name` (≤ 209 rows) | `uniq_categories_owner_name` (`ref_or_null`) | 200 ms / < 5 ms |
-| `ExpenseQuery` | `WHERE owner_id=? AND status=2 [AND id<?] ORDER BY id DESC LIMIT n` | `idx_documents_owner_status_id` | contract |
+| `GET /categories` | 1: `WHERE owner_id=? OR owner_id IS NULL ORDER BY owner_id IS NOT NULL, parent_id IS NOT NULL, …` (≤ 256 rows; final order in PHP: seed order for system rows) | `uniq_categories_owner_scope_name` (`ref_or_null` on the `owner_id` prefix) | 200 ms / < 5 ms |
+| `POST /categories` | parent by PK (visible: `owner_id IS NULL OR owner_id=?`); `SELECT COUNT(*) WHERE owner_id=?` (≤ 200, covering prefix); `findInScope`: `WHERE (owner_id=? OR owner_id IS NULL) AND sibling_scope=? AND name=?`; `INSERT IGNORE`; select the winner | PK; `uniq_categories_owner_scope_name` (all three) | 300 ms / < 10 ms |
+| `ExpenseQuery::page` | without category: `WHERE owner_id=? AND status=2 [AND id<?] ORDER BY id DESC LIMIT n`; with category: scope query, then `… AND category_id IN (scope)` | `idx_documents_owner_status_id`; `idx_documents_category_owner_status` | contract |
+| `ExpenseQuery::documentTotals` | scope: `SELECT id FROM categories WHERE id=? OR parent_id=?` (+ visibility); `SELECT currency, SUM(amount_minor) FROM documents WHERE owner_id=? AND status=2 AND category_id IN (…) GROUP BY currency` | PK + `idx_categories_parent_id` (index merge); `idx_documents_category_owner_status` (range per id) | contract |
+| `ExpenseQuery::itemTotals` | scope as above; `SELECT d.currency, SUM(i.line_total_minor) FROM documents d JOIN document_items i ON i.document_id=d.id WHERE d.owner_id=? AND d.status=2 AND COALESCE(i.category_id, d.category_id) IN (…) GROUP BY d.currency` | `idx_documents_owner_status_id`, then `uniq_document_items_document_position` (`ref`); work ∝ the owner's complete documents (Risks) | contract |
 
 Integration tests (T-9, T-23) assert constant query counts for 1 and many rows and `EXPLAIN`
-with these keys and no `ALL` access type (NFR-33).
+with these keys and no `ALL` access type (NFR-33), for the list (including the parent join), the
+categories list and `ExpenseQuery::documentTotals` (`idx_documents_category_owner_status`).
 
 ### Scale-out
 
@@ -685,15 +763,19 @@ ADR-2 | Status: accepted | Context: UUID v7 BINARY(16) ids generated in the doma
       domain must not import Symfony (NFR-1, NFR-15) | Decision: domain id value objects wrap the
       canonical text UUID; a domain port `IdGenerator` is implemented by `SymfonyUuidV7Generator`
       (`symfony/uid`); Doctrine type `uuid_binary` converts to BINARY(16). Category ids are UUID v7
-      too; the nine system rows are seeded with fixed literals | Alternatives: SMALLINT ids for
-      categories (rejected: own categories grow per user without bound and need a second id type,
-      mapping and API rule); ids by the database (rejected by the human) | Consequences: one id
-      type everywhere; the seed is readable and reversible by its fixed ids.
+      too; the 56 system rows (FR-47) are seeded with fixed literals, the 18 top-level rows first,
+      then the 38 subcategories; `down()` deletes children before parents, then drops |
+      Alternatives: SMALLINT ids for categories (rejected: own categories grow per user without
+      bound and need a second id type for `parent_id`, document and item references, mapping and
+      API rule); ids by the database (rejected by the human) | Consequences: one id type
+      everywhere; the seed is readable and reversible by its fixed ids.
 
 ADR-3 | Status: accepted | Context: TINYINT UNSIGNED int-backed enums with comments (NFR-15,
-      FR-13, FR-40) | Decision: DBAL type `tinyint` (`TINYINT UNSIGNED`) registered as the
-      `tinyint` mapping type so introspection round-trips; ORM `enumType` to PHP int enums;
-      column comments listing the mapping; API strings from the enums | Alternatives: SMALLINT
+      FR-13, FR-40, FR-46) | Decision: DBAL type `tinyint` (`TINYINT UNSIGNED`) registered as the
+      `tinyint` mapping type so introspection round-trips; ORM `enumType` to PHP int enums
+      (kind, status, payment method, media type, VAT rate, and the item unit of measure
+      pcs=1 … other=10); column comments listing the mapping; API strings from the enums'
+      `apiValue()` (so `"kWh"` keeps its case while the PHP case is `Kwh`) | Alternatives: SMALLINT
       (rejected: the human chose TINYINT); VARCHAR enums (rejected: decided) | Consequences: a
       future boolean column would need its own type (none planned).
 
@@ -708,8 +790,10 @@ ADR-5 | Status: accepted | Context: type checked by content (FR-3, NFR-8) | Deci
       detection of the first 8 bytes in `MediaType::fromSignature`; storage extension from the
       detected type | Alternatives: `ext-fileinfo` (rejected: not in the images and it accepts
       many more types than the three); trusting the client type (rejected: OWASP) |
-      Consequences: a polyglot can pass; mitigated by serving with nosniff, CSP sandbox and
-      attachment/inline from a sandboxed response (NFR-9).
+      Consequences: a polyglot can pass; mitigated by serving with `nosniff`, a per-type CSP
+      (`default-src 'none'` for every file, plus `sandbox` for images; PDFs without `sandbox`
+      because browsers refuse to render a sandboxed PDF, and PDF scripts run only inside the
+      browser's isolated PDF viewer) and `Content-Disposition` (NFR-9).
 
 ADR-6 | Status: accepted | Context: 100+ concurrent uploads per user, streaming, PHP-FPM is the
       scarce resource (FR-43, NFR-27, NFR-36) | Decision: nginx keeps `fastcgi_request_buffering on`
@@ -812,13 +896,51 @@ ADR-17 | Status: accepted | Context: frontend modules and file-size limits (NFR-
       (rejected: reducers and sagas exceed 300 lines and mix concerns); documents depending on
       uploads (rejected: cycle with the kind type) | Consequences: `uploads` imports
       `DocumentKind` and `documentsChanged` from `@/features/documents`.
+
+ADR-18 | Status: accepted | Context: a two-level category hierarchy with a seeded taxonomy, own
+      categories at either level, names unique among siblings, sums by a top-level category
+      including its subcategories (FR-35, FR-45, FR-47, NFR-39, Q-13) | Decision: adjacency list
+      `categories.parent_id` (FK, RESTRICT) plus `sibling_scope BINARY(16) NOT NULL` (= parent id
+      or the nil UUID) because MySQL unique indexes treat NULL `parent_id` values as distinct;
+      unique `uniq_categories_owner_scope_name (owner_id, sibling_scope, name)` with the
+      `utf8mb4_0900_ai_ci` collation (case- and accent-insensitive siblings; system rows, owner
+      NULL, are kept unique by the seed); `idx_categories_parent_id`; depth checked in the
+      domain (`CategoryTooDeep`), categories immutable and never moved so depth cannot change;
+      a top-level scope expands by one `WHERE id = ? OR parent_id = ?` query in
+      `CategoryRepository::scopeOf()`, the single owner of the "includes subcategories" rule;
+      the frontend gets flat rows with `parentId` and builds the tree in a selector |
+      Alternatives: a generated column for the scope (rejected: does not round-trip through the
+      schema test, as in ADR-14); a closure table or recursive CTE (rejected: YAGNI for a fixed
+      depth of two); a nested-set model (rejected: costly inserts, no benefit at two levels);
+      SMALLINT ids for the seeded dictionary (rejected, ADR-2); a separate `parent_name` copy on
+      documents (rejected: denormalised, the join is an `eq_ref`) | Consequences: one extra
+      column the domain must fill correctly (a mapping test covers it); deeper trees would need
+      a new design (not requested).
+
+ADR-19 | Status: accepted | Context: item discount and line total as printed with only bound
+      checks (FR-46, Q-12 (b)), exact integers only (NFR-19), quantity in thousandths |
+      Decision: `LineAmountBound::of(Quantity, unitPriceMinor)` computes round-half-up of
+      quantity × unit price with integer arithmetic (`whole × p + intdiv(frac × p + 500, 1000)`),
+      saturating at the `Money` maximum before an overflow; the domain checks
+      `0 ≤ discount ≤ bound` and `0 ≤ lineTotal ≤ bound`; `discount_minor` defaults to 0; the
+      line total is stored as entered, never recomputed; the frontend mirrors the bound on
+      `bigint` for hints only | Alternatives: `bcmath`/`brick/math` (rejected: a new dependency
+      for one multiplication that fits in 64-bit after the split); an equality check
+      `lineTotal = q × p − discount` (rejected by the human: shops round per line differently);
+      float (rejected: NFR-19) | Consequences: inconsistent but plausible lines are accepted; the
+      document total stays authoritative and the UI shows the difference.
 ```
 
 ## Risks and mitigations
 
 | Risk | Mitigation |
 |---|---|
-| Polyglot or active PDF served from the app origin (NFR-9) | magic-byte check; `nosniff`, `CSP: default-src 'none'; sandbox`, `private, no-store` set by PHP and repeated in the nginx internal location; downloads default to `attachment` in the list |
+| Polyglot or active PDF served from the app origin (NFR-9) | magic-byte check; `nosniff`, CSP `default-src 'none'` on every file (+ `sandbox` for images; not for PDFs, which browsers would refuse to render), `private, no-store`, set by PHP and repeated in the nginx internal location; PDF scripts run only inside the browser's isolated PDF viewer, without access to the app origin's DOM or cookies; downloads default to `attachment` in the list |
+| System category names are permanent keys (FR-47) | the API returns the stable English key; Polish labels live only in `SYSTEM_CATEGORY_LABELS` (FE), so wording changes need no migration; renaming or removing a key later needs a reviewed data migration |
+| Collation vs. normalisation of category names (Q-13) | the domain trims and collapses spaces; `utf8mb4_0900_ai_ci` makes case and accent variants (e.g. "Kawa", "kawa", "KÁWA") collide among siblings, so the unique index and `findInScope` agree; a collision returns the existing own category (200) or 422 for a system name, never a duplicate |
+| Look-alike own categories (e.g. own "fuel " under transport, or "Fuel" top-level) | sibling uniqueness covers the same scope; a same name at another level is allowed by decision; the picker shows the parent next to every subcategory so the user sees the difference |
+| `ExpenseQuery::itemTotals` cost grows with the owner's complete documents | no endpoint uses it in this run; expense-insights adds a time range (served by `(owner_id, status, id)` with UUID v7 time order) or a per-month rollup if its budget requires |
+| Taxonomy depth assumed to be two everywhere (scope query, picker) | the domain rejects a third level (`CategoryTooDeep`); categories are never moved; an integration test proves the rejection |
 | `X-Accel-Redirect` drops PHP headers | headers repeated in `location /_documents/`; smoke test asserts them (T-24) |
 | Retry races create duplicates (NFR-17) | DB unique constraint + sha256 replay check; loser deletes its own file |
 | Orphaned files after crashes (NFR-16) | file-first/row-second; delete row-first; bounded sweeper by PK lookup |
