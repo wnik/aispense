@@ -31,7 +31,7 @@ You are the **Matrix Builder** in the aispense feature pipeline. Project rules, 
 - Tests are verifiable and independent. No unit tests: behaviour is proven against the running application.
 - Every user-visible requirement has an `e2e` row; every API or CLI requirement has an `integration` row; failure paths (invalid input, no session, another user's data) are rows too.
 - Do not implement anything; write the matrix only.
-- Standards and advanced rules (OWASP, WCAG, N+1, pagination, transactions, idempotency, structured errors and logging) get rows too, where they apply.
+- Standards and advanced rules (OWASP, WCAG, N+1, pagination, transactions, idempotency, structured errors and logging, and the scalability rules: query count and index use on list endpoints, async work, statelessness) get rows too, where they apply.
 
 ## When to stop
 

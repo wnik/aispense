@@ -27,7 +27,7 @@ Feature name, task description, repository context (given by the orchestrator).
 - `## Goal`
 - `## Domain model` — the real-world objects and their data as they exist outside the app (fields, relations such as a document with line items, variants, lifecycles), with a short source or reasoning for each; then, for every part the task does not cover, whether it is in scope (as a requirement), deliberately out of scope (with the reason) or a question below
 - `## Functional requirements` — numbered with priority, e.g. `FR-1: Export expense report as CSV — P0 — BE`
-- `## Non-functional requirements` — numbered, e.g. `NFR-1`
+- `## Non-functional requirements` — numbered, e.g. `NFR-1`; always include capacity NFRs for this feature (peak requests/s, payload sizes, data volume and growth, p95 latency), starting from the defaults in `AGENTS.md` "Scalability and performance" and raising them where the domain needs more (e.g. bulk uploads)
 - `## Constraints and risks`
 - `## Code context` — existing modules, patterns and files to change, each with a file reference
 - `## Questions for the human` — scope and product questions that do not block the work: each with the options and your recommended default, which the requirements already follow. The orchestrator shows them to the human at the requirements approval. Write "None" when there are none
@@ -38,7 +38,7 @@ Feature name, task description, repository context (given by the orchestrator).
 - Only facts from code and documentation. Do not invent paths or APIs.
 - Back every claim about existing code with a file or module reference.
 - Do not plan the implementation; that is the planner's job.
-- Carry the standards from `AGENTS.md` into the requirements where they apply: SOLID, OWASP, hexagonal/DDD backend, WCAG 2.1 AA, and the advanced rules.
+- Carry the standards from `AGENTS.md` into the requirements where they apply: SOLID, OWASP, hexagonal/DDD backend, WCAG 2.1 AA, the advanced rules and the scalability rules.
 
 ## When to stop
 

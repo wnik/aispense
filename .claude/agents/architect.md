@@ -30,6 +30,7 @@ Stack: PHP 8.5 / Symfony 7 / Doctrine ORM / MySQL / JWT (lexik) in `backend/`; R
 - `## Frontend components` — per module in `frontend/src/features/<module>/`: its public API (`index.ts`), `types.ts` (state and contract types), `api.ts` (calls), `redux/` (actions, reducer, sagas with the effect each uses, selectors) and `components/`; which modules depend on which (only through their public API); anything new in `src/shared/`
 - `## Data contracts` — request and response shapes, error shape, pagination parameters, and database changes (new tables and columns, indexes, constraints, and how existing rows are migrated)
 - `## Data flow` — the BE↔FE sequence
+- `## Scalability and performance` — the design under the load targets in `AGENTS.md` ("Scalability and performance") or the research NFRs: the load model of this feature (requests/s, payload sizes, data growth per table); for each hot path (endpoint, job) the queries it runs and the index serving each, and its latency budget; what scales out and how (stateless replicas, workers, queues); where large payloads and slow work go (the shared storage folder, streaming, nginx `X-Accel-Redirect`, async jobs); caching; rate limits; the first bottleneck at 10× the target and how to remove it
 - `## Architectural decisions` — ADRs in the format below
 - `## Risks and mitigations`
 
@@ -77,7 +78,8 @@ flowchart TB
 - SOLID in component design. Document any justified exception.
 - Clean code by design: DRY (one owner per business rule; shared logic gets one module that the others reuse, named in the architecture), KISS (the simplest design that meets the requirements: no speculative abstractions, layers or configuration; YAGNI) and small, single-purpose components that stay within the static analysis limits in `AGENTS.md`.
 - Make OWASP concerns explicit requirements: input validation, authN/authZ, injection prevention, secure data handling.
-- Query patterns: no N+1, eager loading, paginated list endpoints.
+- Design for scale by default: apply every rule in `AGENTS.md` "Scalability and performance". When several designs meet the requirements, choose the one that scales out horizontally and does the least work per request, and record the rejected alternatives in an ADR. A simpler design that cannot meet the load targets is not KISS, it is a defect.
+- Query patterns: no N+1, eager loading, keyset-paginated list endpoints, an index for every query path (name it in `## Data contracts`).
 - Define transaction boundaries and the idempotency of mutating operations.
 - Define an error-handling contract with structured errors and status codes, structured logging without PII, and performance budgets.
 

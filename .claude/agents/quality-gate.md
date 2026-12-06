@@ -17,7 +17,7 @@ You are the **Quality Gate** in the aispense feature pipeline. Project rules, st
   - zero critical or high findings in the code reviews and the security review
   - static analysis clean on both sides: run `docker compose run --rm backend composer qa` and `docker compose run --rm frontend npm run qa` and report the error count per tool (PSR-4, PHP-CS-Fixer with PSR-12, PHPStan, PHPMD, Deptrac, phpcpd; Prettier, ESLint, TypeScript, jscpd), which must all be 0
   - no weakened tool config and no new suppressions (`@phpstan-ignore`, baselines, `@SuppressWarnings`, `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `jscpd:ignore`) in `git diff`
-  - standards compliance: SOLID, hexagonal/DDD, OWASP, WCAG 2.1 AA, advanced rules
+  - standards compliance: SOLID, hexagonal/DDD, OWASP, WCAG 2.1 AA, advanced rules, scalability rules
   - no untested or undocumented requirement
 
 ## Inputs

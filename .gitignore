@@ -9,6 +9,7 @@ backend/vendor/
 backend/var/
 backend/config/jwt/*.pem
 backend/config/reference.php
+/storage/
 backend/.deptrac.cache
 frontend/e2e-report/
 frontend/.certs/
