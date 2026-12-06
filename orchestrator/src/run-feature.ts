@@ -27,6 +27,8 @@ import {
   APPROVAL_CHECKPOINTS,
   LAST_DESIGN_STAGE,
   LIMITS,
+  handoffLimit,
+  handoffLimitExceeded,
   ORDER,
   isStageId,
   pendingCheckpoint,
@@ -69,6 +71,7 @@ function runnerConfig(model?: string): RunnerConfig {
   const windowTokens = process.env.AISPENSE_CONTEXT_WINDOW;
   return {
     handoffAtPercent: envNumber('AISPENSE_HANDOFF_AT', 50),
+    implHandoffAtPercent: envNumber('AISPENSE_HANDOFF_AT_IMPL', 70),
     contextWindowTokens: windowTokens ? envNumber('AISPENSE_CONTEXT_WINDOW', 0) : undefined,
     handoffGraceTurns: envNumber('AISPENSE_HANDOFF_GRACE_TURNS', 8),
     maxTurns: envNumber('AISPENSE_MAX_TURNS', 300),
@@ -310,7 +313,7 @@ async function runStage(state: State, id: StageId, cfg: RunnerConfig, maxCost: n
         maxBudgetUsd: maxCost !== undefined ? Math.max(maxCost - state.totalCostUsd, 0.01) : undefined,
         log: (event, data) => log(event, { stage: id, ...data }),
       },
-      cfg,
+      st.kind === 'impl' ? { ...cfg, handoffAtPercent: cfg.implHandoffAtPercent } : cfg,
     );
     run.sessions.push({ sessionId: result.sessionId, endedBy: result.endedBy, contextPercent: result.contextPercent, costUsd: result.costUsd });
     state.totalCostUsd += result.costUsd;
@@ -323,8 +326,8 @@ async function runStage(state: State, id: StageId, cfg: RunnerConfig, maxCost: n
       state.handoffCount[id] = n;
       state.pendingHandoff[id] = rel(handoffPath);
       saveState(REPO_ROOT, state);
-      if (run.sessions.filter((s) => s.endedBy === 'handoff').length > LIMITS.maxHandoffsPerStage) {
-        return { error: `Stage ${id} handed off more than ${LIMITS.maxHandoffsPerStage} times; it is probably too large for one stage.` };
+      if (handoffLimitExceeded(run, st.kind)) {
+        return { error: `Stage ${id} handed off more than ${handoffLimit(st.kind)} times; it is probably too large for one stage. Inspect the last handoff, then --resume --reset-limits.` };
       }
       continue;
     }
@@ -457,6 +460,9 @@ async function main(): Promise<number> {
       if (values['reset-limits']) {
         state.iteration = 0;
         state.escalations = 0;
+        // An unfinished stage run continues on resume: its earlier handoffs stop counting.
+        const last = state.history.at(-1);
+        if (last && !last.finishedAt) last.handoffsCountFrom = last.sessions.length;
       }
       break;
   }

@@ -15,6 +15,8 @@ export interface StageRun {
   finishedAt?: string;
   outcome?: string;
   sessions: { sessionId: string; endedBy: 'completed' | 'handoff' | 'error'; contextPercent: number; costUsd: number }[];
+  /** Handoffs before this session index do not count toward the limit (set by --reset-limits). */
+  handoffsCountFrom?: number;
 }
 
 export interface State {

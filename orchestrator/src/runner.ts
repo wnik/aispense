@@ -21,6 +21,8 @@ import { scopePath, type WriteScope } from './pipeline.ts';
 export interface RunnerConfig {
   /** Share of the context window (percent) at which the session must hand off. */
   handoffAtPercent: number;
+  /** Threshold for implementation stages (be, fe): they must read every design artifact before they start. */
+  implHandoffAtPercent: number;
   /** Fixed context window in tokens to measure against; otherwise the SDK's own context_usage is used. */
   contextWindowTokens?: number;
   /** Assistant turns allowed after the handoff request before the session is interrupted. */

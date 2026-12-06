@@ -12,11 +12,12 @@ session reads the handoff file, not your memory.
 
 - **Under the orchestrator (automatic):** the orchestrator measures context usage after
   every model response. When a session reaches the threshold (`AISPENSE_HANDOFF_AT`,
-  default 50% of the context window), it sends `CONTEXT HANDOFF REQUIRED` with the exact
+  default 50% of the context window; `AISPENSE_HANDOFF_AT_IMPL`, default 70%, for the
+  implementation stages), it sends `CONTEXT HANDOFF REQUIRED` with the exact
   file path, blocks every tool except reading and writing that file, and will not let
   the session end until the file exists. It then starts a new session of the same agent
   with the handoff as input.
-- **Manual run:** do the same yourself once about 50% of your context window is used.
+- **Manual run:** do the same yourself once about 50% of your context window is used (70% in the implementation stages).
   Write to `docs/features/<feature>/handoffs/HANDOFF-<feature>-<agent>-<NN>.md`, where
   `NN` is the next free two-digit number for that agent (01, 02, …).
 

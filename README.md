@@ -176,7 +176,8 @@ Each run stops with an exit code:
 
 - `0`: done.
 - `1`: halted. Read `docs/features/<feature>/progress.md`, fix the cause, then `--resume`
-  (add `--reset-limits` if a limit stopped it).
+  (add `--reset-limits` if a limit stopped it: it resets the fix iterations, the escalations and
+  the handoff count of the stage that stopped).
 - `2`: waiting for you. Approve with `--resume --approve` (or ask for changes with
   `--resume --revise "..."`), or answer `questions.md` and
   `--resume`.
@@ -191,9 +192,11 @@ Each run stops with an exit code:
 | `--model <id>` / `AISPENSE_MODEL` | Overrides the `model:` of every agent (by default each agent uses the model in its frontmatter) |
 | `--repo-context "<text>"` | Extra context for every agent |
 | `AISPENSE_HANDOFF_AT` (50) | Context used (%) that triggers a handoff to a fresh session |
+| `AISPENSE_HANDOFF_AT_IMPL` (70) | The same for the implementation stages (`be`, `fe`), which read every design artifact first |
 
 Everything is in `docs/features/<feature>/`: artifacts, `state.json`, `progress.md` and
-handoffs. Gates that fail send the work back to the implementer (up to 5 times), and
+handoffs. A stage may hand off up to 6 times (20 for `be` and `fe`). Gates that fail send
+the work back to the implementer (up to 5 times), and
 agents are confined to their own folders by hooks. The pipeline rules are in `AGENTS.md`,
 the agents in `.claude/agents/`, and the orchestrator in `orchestrator/src/`
 (`npm run typecheck && npm test`).
