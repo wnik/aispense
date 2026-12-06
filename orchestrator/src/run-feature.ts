@@ -262,8 +262,11 @@ async function runStage(state: State, id: StageId, cfg: RunnerConfig, maxCost: n
     if (maxCost !== undefined && state.totalCostUsd >= maxCost) {
       return { error: `Cost limit reached ($${state.totalCostUsd.toFixed(2)} of $${maxCost}).` };
     }
-    const n = (state.handoffCount[id] ?? 0) + 1;
-    const handoffPath = join(dir, 'handoffs', `HANDOFF-${state.feature}-${st.agent}-${String(n).padStart(2, '0')}.md`);
+    // Number past any handoff an earlier run left, so none is overwritten or mistaken for this one.
+    let n = (state.handoffCount[id] ?? 0) + 1;
+    const handoffFile = (k: number): string => join(dir, 'handoffs', `HANDOFF-${state.feature}-${st.agent}-${String(k).padStart(2, '0')}.md`);
+    while (existsSync(handoffFile(n))) n++;
+    const handoffPath = handoffFile(n);
     mkdirSync(join(dir, 'handoffs'), { recursive: true });
     const resumeFrom = state.pendingHandoff[id];
 

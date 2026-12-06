@@ -4,7 +4,7 @@
 // - no git mutations and no reading/writing secrets,
 // - artifact validation before the agent is allowed to stop.
 
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import {
   query,
@@ -118,10 +118,25 @@ export function handoffInstruction(handoffPath: string, percent: number): string
   ].join('\n');
 }
 
+/**
+ * How a session ended. A session told to hand off that wrote its handoff ended by handoff even
+ * when its artifact validates: it stopped mid-task, and the artifact may be a half-updated copy
+ * of an earlier version (still marked DONE). A fresh session continues from the handoff.
+ */
+export function sessionOutcome(s: { handoffWritten: boolean; finished: boolean; error: boolean }): SessionResult['endedBy'] {
+  if (s.handoffWritten) return 'handoff';
+  if (s.finished) return 'completed';
+  return s.error ? 'error' : 'completed';
+}
+
 export async function runSession(req: SessionRequest, cfg: RunnerConfig): Promise<SessionResult> {
   const roots = scopeRoots(req.repoRoot, req.feature, req.writeScope);
   // handoffPath is relative to the repo root, like the paths agents write to (not to process.cwd()).
   const handoffAbs = resolve(req.repoRoot, req.handoffPath);
+  // A handoff counts only if this session wrote it: a file left by an earlier run must not end
+  // the session early or turn an unfinished stage into a finished one.
+  const sessionStartMs = Date.now();
+  const handoffWritten = (): boolean => existsSync(handoffAbs) && statSync(handoffAbs).mtimeMs >= sessionStartMs;
 
   let sessionId = '';
   let percent = 0;
@@ -180,7 +195,7 @@ export async function runSession(req: SessionRequest, cfg: RunnerConfig): Promis
     const errors = req.validate();
     if (errors.length === 0) return {};
     if (handoffRequested) {
-      if (existsSync(handoffAbs) || stopBlocks >= 3) return {};
+      if (handoffWritten() || stopBlocks >= 3) return {};
       stopBlocks++;
       return { decision: 'block', reason: handoffInstruction(req.handoffPath, percent) };
     }
@@ -231,7 +246,7 @@ export async function runSession(req: SessionRequest, cfg: RunnerConfig): Promis
         if (!handoffRequested && percent >= cfg.handoffAtPercent) {
           handoffRequested = true;
           req.log('handoff-requested', { percent, handoffPath: req.handoffPath });
-        } else if (handoffRequested && newResponse && ++turnsSinceRequest > cfg.handoffGraceTurns && !existsSync(handoffAbs)) {
+        } else if (handoffRequested && newResponse && ++turnsSinceRequest > cfg.handoffGraceTurns && !handoffWritten()) {
           req.log('handoff-timeout', { percent });
           await q.interrupt();
         }
@@ -248,14 +263,11 @@ export async function runSession(req: SessionRequest, cfg: RunnerConfig): Promis
     q.close();
   }
 
-  const finished = req.validate().length === 0;
-  const endedBy: SessionResult['endedBy'] = finished
-    ? 'completed'
-    : handoffRequested && existsSync(handoffAbs)
-      ? 'handoff'
-      : resultError
-        ? 'error'
-        : 'completed';
+  const endedBy = sessionOutcome({
+    handoffWritten: handoffRequested && handoffWritten(),
+    finished: req.validate().length === 0,
+    error: resultError !== undefined,
+  });
   req.log('session-end', { sessionId, endedBy, percent, costUsd, error: resultError, accountError: accountBlock });
   return { sessionId, endedBy, contextPercent: percent, costUsd, error: resultError, accountError: accountBlock };
 }
