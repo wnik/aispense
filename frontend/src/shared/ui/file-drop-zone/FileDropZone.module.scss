@@ -1,0 +1,26 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    display: grid;
+    gap: ds.token(space, 3);
+    justify-items: start;
+    padding: ds.token(space, 4);
+    background: ds.token(color, surface);
+    border: ds.token(border-width, thick) dashed ds.token(color, border);
+    border-radius: ds.token(radius, lg);
+
+    &[data-drop-target='true'] {
+        border-color: ds.token(color, primary);
+        border-style: solid;
+    }
+}
+
+.title {
+    margin: 0;
+    font-size: ds.token(font-size, lg);
+}
+
+.hint {
+    margin: 0;
+    color: ds.token(color, text-muted);
+}

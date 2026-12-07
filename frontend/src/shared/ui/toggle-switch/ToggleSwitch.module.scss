@@ -1,0 +1,48 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    display: inline-flex;
+    gap: ds.token(space, 2);
+    align-items: center;
+    min-height: ds.token(layout, control-min-height);
+    cursor: pointer;
+}
+
+.input {
+    @include ds.visually-hidden;
+
+    &:focus-visible + .track {
+        @include ds.focus-ring;
+    }
+
+    &:checked + .track {
+        background: ds.token(color, primary);
+        border-color: ds.token(color, primary);
+    }
+
+    &:checked + .track .thumb {
+        background: ds.token(color, on-primary);
+        transform: translateX(1.25rem);
+    }
+}
+
+.track {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    width: 2.75rem;
+    height: 1.5rem;
+    padding: 0.125rem;
+    background: ds.token(color, surface);
+    border: ds.token(border-width, thick) solid ds.token(color, border);
+    border-radius: ds.token(radius, full);
+    transition: background-color ds.token(duration, fast);
+}
+
+.thumb {
+    width: 1rem;
+    height: 1rem;
+    background: ds.token(color, border);
+    border-radius: ds.token(radius, full);
+    transition: transform ds.token(duration, fast);
+}

@@ -4,15 +4,17 @@
     display: grid;
     grid-template-areas:
         'banner'
-        'main';
-    grid-template-rows: auto 1fr;
+        'main'
+        'status';
+    grid-template-rows: auto 1fr auto;
     grid-template-columns: minmax(0, 1fr);
     min-height: 100vh;
 
     @include ds.media-up(md) {
         grid-template-areas:
             'banner banner'
-            'sidebar main';
+            'sidebar main'
+            'sidebar status';
         grid-template-columns: ds.token(layout, sidebar-width) minmax(0, 1fr);
     }
 }
@@ -65,6 +67,14 @@
     @include ds.media-up(md) {
         padding: ds.token(space, 6);
     }
+}
+
+.status {
+    position: sticky;
+    bottom: 0;
+    z-index: ds.token(layer, sticky);
+    grid-area: status;
+    min-width: 0;
 }
 
 .content {

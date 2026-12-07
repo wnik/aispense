@@ -26,11 +26,12 @@ async function expectCurrentDashboardLink(page: Page, navigation: Locator): Prom
     await expect(link).toHaveCSS('color', primary);
 }
 
-/** The navigation offers exactly one destination, Dashboard, and no links to future pages. */
-async function expectOnlyDashboardDestination(page: Page, navigation: Locator): Promise<void> {
-    await expect(navigation.getByRole('link')).toHaveCount(1);
+/** The navigation offers exactly Dashboard and Documents, and no links to future pages. */
+async function expectBuiltDestinations(page: Page, navigation: Locator): Promise<void> {
+    await expect(navigation.getByRole('link')).toHaveCount(2);
     await expect(navigation.getByRole('link', { name: 'Dashboard' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Documents|Insights/ })).toHaveCount(0);
+    await expect(navigation.getByRole('link', { name: 'Documents' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Insights/ })).toHaveCount(0);
 }
 
 test.describe('layout: desktop', () => {
@@ -53,11 +54,13 @@ test.describe('layout: desktop', () => {
         );
     });
 
-    test('the sidebar marks the current page and links only to the dashboard', async ({ page }) => {
+    test('the sidebar marks the current page and links to the dashboard and documents', async ({
+        page,
+    }) => {
         await signIn(page);
 
         await expectCurrentDashboardLink(page, mainNavigation(page));
-        await expectOnlyDashboardDestination(page, mainNavigation(page));
+        await expectBuiltDestinations(page, mainNavigation(page));
     });
 
     test('the dashboard welcomes the user and offers no action yet', async ({ page }) => {
@@ -151,13 +154,15 @@ test.describe('layout: mobile', () => {
         await expect(heading(page, 'Dashboard')).toBeVisible();
     });
 
-    test('the menu marks the current page and links only to the dashboard', async ({ page }) => {
+    test('the menu marks the current page and links to the dashboard and documents', async ({
+        page,
+    }) => {
         await signIn(page);
         const drawer = await openMobileMenu(page);
         const navigation = drawer.getByRole('navigation', { name: 'Main' });
 
         await expectCurrentDashboardLink(page, navigation);
-        await expectOnlyDashboardDestination(page, navigation);
+        await expectBuiltDestinations(page, navigation);
     });
 
     test('Escape closes the menu and returns focus to the menu button', async ({ page }) => {

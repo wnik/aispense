@@ -1,0 +1,48 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    display: flex;
+    flex-wrap: wrap;
+    gap: ds.token(space, 2) ds.token(space, 3);
+    align-items: center;
+    padding: ds.token(space, 3);
+    border-bottom: ds.token(border-width, thin) solid ds.token(color, border-subtle);
+}
+
+.facts {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+.title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: ds.token(space, 2);
+    justify-content: space-between;
+    margin: 0;
+    font-weight: ds.token(font-weight, semibold);
+    overflow-wrap: anywhere;
+}
+
+.amount {
+    white-space: nowrap;
+}
+
+.meta {
+    margin: 0;
+    font-size: ds.token(font-size, sm);
+    color: ds.token(color, text-muted);
+    overflow-wrap: anywhere;
+}
+
+.action {
+    display: inline-flex;
+    align-items: center;
+    min-height: ds.token(layout, control-min-height);
+    font-weight: ds.token(font-weight, semibold);
+    color: ds.token(color, primary);
+
+    &:focus-visible {
+        @include ds.focus-ring;
+    }
+}

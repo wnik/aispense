@@ -1,0 +1,27 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    display: grid;
+    gap: ds.token(space, 2);
+    justify-items: start;
+    min-width: 0;
+
+    > div {
+        width: 100%;
+    }
+}
+
+.fieldset {
+    display: grid;
+    gap: ds.token(space, 3);
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+
+.legend {
+    padding: 0;
+    margin-bottom: ds.token(space, 2);
+    font-weight: ds.token(font-weight, semibold);
+}

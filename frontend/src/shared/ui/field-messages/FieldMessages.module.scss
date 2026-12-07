@@ -1,0 +1,9 @@
+@use '@/shared/ui/styles' as ds;
+
+.description {
+    @include ds.field-hint;
+}
+
+.error {
+    @include ds.field-hint(danger);
+}

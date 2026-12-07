@@ -1,0 +1,61 @@
+@use '@/shared/ui/styles' as ds;
+
+.root,
+.form,
+.rows {
+    display: grid;
+    gap: ds.token(space, 4);
+    min-width: 0;
+}
+
+.header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: ds.token(space, 3);
+    align-items: center;
+    justify-content: space-between;
+}
+
+.sectionTitle {
+    margin: 0;
+    font-size: ds.token(font-size, lg);
+}
+
+.fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: ds.token(space, 3);
+}
+
+.row {
+    display: grid;
+    gap: ds.token(space, 3);
+
+    @include ds.outlined-box;
+}
+
+.rowTitle {
+    margin: 0;
+    font-size: ds.token(font-size, md);
+}
+
+.actions,
+.links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: ds.token(space, 3);
+    align-items: center;
+}
+
+.link {
+    color: ds.token(color, primary);
+
+    &:focus-visible {
+        @include ds.focus-ring;
+    }
+}
+
+.note {
+    margin: 0;
+    color: ds.token(color, text-muted);
+}

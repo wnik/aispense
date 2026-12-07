@@ -1,0 +1,24 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    @include ds.field;
+}
+
+.label {
+    @include ds.field-label;
+}
+
+.select {
+    @include ds.field-control;
+
+    cursor: pointer;
+
+    &:disabled {
+        cursor: not-allowed;
+        opacity: ds.token(opacity, disabled);
+    }
+}
+
+.error {
+    @include ds.field-hint(danger);
+}

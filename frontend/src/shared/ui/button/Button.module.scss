@@ -40,6 +40,11 @@
         border-color: ds.token(color, border);
     }
 
+    &[data-variant='danger'] {
+        color: ds.token(color, on-primary);
+        background: ds.token(color, danger);
+    }
+
     &[data-variant='ghost'] {
         padding-inline: ds.token(space, 3);
         color: ds.token(color, text);

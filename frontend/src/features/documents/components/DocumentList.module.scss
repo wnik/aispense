@@ -1,0 +1,23 @@
+@use '@/shared/ui/styles' as ds;
+
+// A fixed-height scroll box: the virtualiser renders only the rows inside it.
+.root {
+    position: relative;
+    height: min(36rem, 70vh);
+    overflow: auto;
+    border: ds.token(border-width, thin) solid ds.token(color, border-subtle);
+    border-radius: ds.token(radius, lg);
+
+    &[data-focus-visible] {
+        @include ds.focus-ring;
+    }
+}
+
+.row {
+    padding: 0 ds.token(space, 2);
+    outline: none;
+
+    &[data-focus-visible] > * {
+        @include ds.focus-ring;
+    }
+}

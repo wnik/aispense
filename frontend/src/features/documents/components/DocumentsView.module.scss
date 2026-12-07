@@ -1,0 +1,30 @@
+@use '@/shared/ui/styles' as ds;
+
+.root,
+.list {
+    display: grid;
+    gap: ds.token(space, 4);
+    min-width: 0;
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: ds.token(space, 3);
+    align-items: center;
+    justify-content: space-between;
+}
+
+.title {
+    margin: 0;
+    font-size: ds.token(font-size, lg);
+}
+
+.end {
+    margin: 0;
+    color: ds.token(color, text-muted);
+
+    &:focus-visible {
+        @include ds.focus-ring;
+    }
+}

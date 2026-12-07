@@ -1,0 +1,91 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    @include ds.field;
+}
+
+.label {
+    @include ds.field-label;
+}
+
+.trigger {
+    @include ds.field-control;
+    @include ds.icon;
+
+    display: flex;
+    gap: ds.token(space, 2);
+    align-items: center;
+    justify-content: space-between;
+    text-align: start;
+    cursor: pointer;
+}
+
+.value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    &[data-placeholder] {
+        color: ds.token(color, text-muted);
+    }
+}
+
+.popover {
+    @include ds.surface;
+
+    // The popover scrolls, not the list: a scrollable region must hold focusable content (the
+    // search field), and the list itself only has virtual focus.
+    width: var(--trigger-width);
+    max-width: calc(100vw - 2 * #{ds.token(space, 2)});
+    max-height: 20rem;
+    padding: 0 ds.token(space, 1) ds.token(space, 1);
+    overflow-y: auto;
+}
+
+.search {
+    position: sticky;
+    top: 0;
+    padding: ds.token(space, 1) ds.token(space, 1) ds.token(space, 2);
+    background: ds.token(color, surface-raised);
+}
+
+.searchInput {
+    @include ds.field-control;
+
+    width: 100%;
+}
+
+.status,
+.empty {
+    padding: ds.token(space, 2);
+    margin: 0;
+    color: ds.token(color, text-muted);
+}
+
+.list {
+    outline: none;
+}
+
+.option,
+.nestedOption {
+    padding: ds.token(space, 2);
+    cursor: pointer;
+    border-radius: ds.token(radius, sm);
+    outline: none;
+
+    &[data-focused] {
+        color: ds.token(color, on-primary);
+        background: ds.token(color, primary);
+    }
+
+    &[data-selected] {
+        font-weight: ds.token(font-weight, semibold);
+    }
+}
+
+.nestedOption {
+    padding-left: ds.token(space, 5);
+}
+
+.hiddenSuffix {
+    @include ds.visually-hidden;
+}

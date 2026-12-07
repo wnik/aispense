@@ -1,37 +1,13 @@
 @use '@/shared/ui/styles' as ds;
 
 .root {
-    display: flex;
-    flex-direction: column;
-    gap: ds.token(space, 1);
-    min-width: 0;
+    @include ds.field;
 }
 
 .label {
-    font-weight: ds.token(font-weight, semibold);
+    @include ds.field-label;
 }
 
 .input {
-    min-width: 0;
-    min-height: ds.token(layout, control-min-height);
-    padding: ds.token(space, 2) ds.token(space, 3);
-    font: inherit;
-    color: ds.token(color, text);
-    background: ds.token(color, surface);
-    border: ds.token(border-width, thin) solid ds.token(color, border);
-    border-radius: ds.token(radius, md);
-
-    &[data-focus-visible],
-    &:focus-visible {
-        @include ds.focus-ring;
-    }
-
-    &[data-invalid] {
-        border-color: ds.token(color, danger);
-    }
-}
-
-.error {
-    font-size: ds.token(font-size, sm);
-    color: ds.token(color, danger);
+    @include ds.field-control;
 }

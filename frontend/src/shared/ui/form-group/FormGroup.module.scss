@@ -1,0 +1,20 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    display: grid;
+    gap: ds.token(space, 3);
+    min-width: 0;
+
+    @include ds.outlined-box;
+}
+
+.title {
+    margin: 0;
+    font-size: ds.token(font-size, md);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: ds.token(space, 2);
+}

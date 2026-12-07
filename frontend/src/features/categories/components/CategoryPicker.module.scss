@@ -1,0 +1,12 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    display: grid;
+    gap: ds.token(space, 2);
+    justify-items: start;
+    min-width: 0;
+
+    > div {
+        width: 100%;
+    }
+}

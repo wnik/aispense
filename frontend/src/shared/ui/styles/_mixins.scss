@@ -14,6 +14,66 @@
     box-shadow: f.token(shadow, $shadow);
 }
 
+// A bordered box that groups related content: field groups and repeated rows.
+@mixin outlined-box {
+    padding: f.token(space, 3);
+    border: f.token(border-width, thin) solid f.token(color, border-subtle);
+    border-radius: f.token(radius, md);
+}
+
+// The parts of a form field: the column of label, control, description and error.
+@mixin field {
+    display: flex;
+    flex-direction: column;
+    gap: f.token(space, 1);
+    min-width: 0;
+}
+
+@mixin field-label {
+    font-weight: f.token(font-weight, semibold);
+}
+
+// The box of a text input, select or combobox input.
+@mixin field-control {
+    width: 100%;
+    min-width: 0;
+    min-height: f.token(layout, control-min-height);
+    padding: f.token(space, 2) f.token(space, 3);
+    font: inherit;
+    color: f.token(color, text);
+    background: f.token(color, surface);
+    border: f.token(border-width, thin) solid f.token(color, border);
+    border-radius: f.token(radius, md);
+
+    &[data-focus-visible],
+    &:focus-visible {
+        @include focus-ring;
+    }
+
+    &[data-invalid],
+    &[aria-invalid='true'] {
+        border-color: f.token(color, danger);
+    }
+}
+
+@mixin field-hint($color: text-muted) {
+    font-size: f.token(font-size, sm);
+    color: f.token(color, $color);
+}
+
+// Text read by screen readers only.
+@mixin visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
 // A decorative lucide icon (inline SVG drawn with currentColor) inside a component.
 @mixin icon($size: md) {
     svg {

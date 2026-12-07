@@ -33,10 +33,12 @@ export default defineConfig(({ command }) => ({
         ...devHttps,
         // Playwright writes its report here; watching it reloads the page on every e2e run.
         watch: { ignored: ['**/e2e-report/**'] },
+        // The API keeps the browser's Host: it refuses a write whose Origin is not its own
+        // origin (SameOriginRequestSubscriber), as behind nginx in production.
         proxy: {
             '/api': {
                 target: 'http://backend:8000',
-                changeOrigin: true,
+                changeOrigin: false,
             },
         },
     },

@@ -12,13 +12,20 @@ interface AppShellProps {
     /** The account control at the end of the banner. */
     readonly account: ReactNode;
     readonly children: ReactNode;
+    /** An optional region kept visible at the bottom on every page (e.g. background progress). */
+    readonly status?: ReactNode;
 }
 
 /**
  * The signed-in layout: skip link, banner (menu button, brand, account), the sidebar from md up
  * or the drawer below it, and the main landmark. It names no destination: the caller passes them.
  */
-export default function AppShell({ navigation, account, children }: AppShellProps): ReactElement {
+export default function AppShell({
+    navigation,
+    account,
+    children,
+    status,
+}: AppShellProps): ReactElement {
     return (
         <div className={cssClass(styles, 'root')}>
             <SkipLink />
@@ -31,6 +38,7 @@ export default function AppShell({ navigation, account, children }: AppShellProp
             <main id={MAIN_CONTENT_ID} tabIndex={-1} className={cssClass(styles, 'main')}>
                 <div className={cssClass(styles, 'content')}>{children}</div>
             </main>
+            <div className={cssClass(styles, 'status')}>{status}</div>
         </div>
     );
 }

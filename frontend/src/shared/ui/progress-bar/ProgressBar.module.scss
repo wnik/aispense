@@ -1,0 +1,38 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    display: grid;
+    gap: ds.token(space, 1);
+    min-width: 0;
+}
+
+.header {
+    display: flex;
+    gap: ds.token(space, 2);
+    justify-content: space-between;
+    min-width: 0;
+    font-size: ds.token(font-size, sm);
+}
+
+.label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.value {
+    flex: none;
+    color: ds.token(color, text-muted);
+}
+
+.track {
+    height: 0.5rem;
+    overflow: hidden;
+    background: ds.token(color, border-subtle);
+    border-radius: ds.token(radius, full);
+}
+
+.fill {
+    height: 100%;
+    background: ds.token(color, primary);
+}

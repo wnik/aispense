@@ -1,0 +1,5 @@
+@use '@/shared/ui/styles' as ds;
+
+.root {
+    @include ds.visually-hidden;
+}

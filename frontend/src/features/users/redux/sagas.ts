@@ -2,6 +2,7 @@ import type { SagaIterator } from 'redux-saga';
 import { call, put, takeLatest, takeLeading } from 'typed-redux-saga';
 import { fetchMe, login, logout } from '@/features/users/api';
 import { toApiFailure } from '@/shared/api/apiFailure';
+import { SERVER_ERROR_MESSAGE, UNREACHABLE_MESSAGE } from '@/shared/api/failureMessage';
 import {
     currentUserLoaded,
     loginFailed,
@@ -16,22 +17,16 @@ import {
 
 // The user-facing failure messages (D-4, D-5, D-6). The server's status text is never shown.
 const WRONG_CREDENTIALS = 'Invalid credentials.';
-const UNREACHABLE = 'Cannot reach the server. Check your connection and try again.';
-const SERVER_ERROR = 'Something went wrong on our side. Please try again.';
 const SESSION_CHECK_FAILED = "We couldn't check your session. Check your connection and try again.";
 const LOGOUT_FAILED = 'Sign-out failed. You are still signed in. Try again.';
 
 /** The sign-in error message: 401 → the server's message, no response → network, else generic. */
 function loginErrorMessage(error: unknown): string {
     const failure = toApiFailure(error);
-    switch (failure.kind) {
-        case 'unauthorized':
-            return failure.serverMessage ?? WRONG_CREDENTIALS;
-        case 'unreachable':
-            return UNREACHABLE;
-        case 'server':
-            return SERVER_ERROR;
+    if (failure.kind === 'unauthorized') {
+        return failure.serverMessage ?? WRONG_CREDENTIALS;
     }
+    return failure.kind === 'unreachable' ? UNREACHABLE_MESSAGE : SERVER_ERROR_MESSAGE;
 }
 
 function* checkSessionSaga(): SagaIterator {

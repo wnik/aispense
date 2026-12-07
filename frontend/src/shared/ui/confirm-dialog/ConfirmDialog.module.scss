@@ -1,0 +1,39 @@
+@use '@/shared/ui/styles' as ds;
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: ds.token(layer, overlay);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: ds.token(space, 4);
+    background: ds.token(color, overlay);
+}
+
+.modal {
+    @include ds.surface(lg);
+
+    width: min(ds.token(layout, form-max), 100%);
+}
+
+.dialog {
+    display: flex;
+    flex-direction: column;
+    gap: ds.token(space, 4);
+    padding: ds.token(space, 5);
+    outline: none;
+    overflow-wrap: anywhere;
+}
+
+.title {
+    font-size: ds.token(font-size, lg);
+    font-weight: ds.token(font-weight, semibold);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: ds.token(space, 2);
+    justify-content: flex-end;
+}
