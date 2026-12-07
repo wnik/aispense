@@ -1,0 +1,1011 @@
+<testsuites id="" name="" tests="141" failures="0" skipped="0" errors="0" time="119.521875">
+<testsuite name="accessibility.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="20" failures="0" skipped="0" time="51.64" errors="0">
+<testcase name="accessibility: light theme › sign-in meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="1.089">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-50df7-e-sign-in-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: light theme › sign-in error meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="3.512">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-4d37c--in-error-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: light theme › sign-in loading meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="1.122">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-69b51-n-loading-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: light theme › session-check loading meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="1.136">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-56ac4-k-loading-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: light theme › session-check error meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="2.59">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-8d9ae-eck-error-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: light theme › dashboard meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="4.048">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-4bd2e-dashboard-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: light theme › open mobile menu meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="2.503">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-33106-bile-menu-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: light theme › open user menu meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="3.022">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-b45f7-user-menu-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: light theme › sign-out error meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="4.349">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-a6940-out-error-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: light theme › not-found meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="2.924">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-c5b48-not-found-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: dark theme › sign-in meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="2.943">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-bfa32-e-sign-in-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: dark theme › sign-in error meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="2.199">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-fafc5--in-error-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: dark theme › sign-in loading meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="1.458">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-959db-n-loading-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: dark theme › session-check loading meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="0.572">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-21133-k-loading-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: dark theme › session-check error meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="2.927">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-e8336-eck-error-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: dark theme › dashboard meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="4.269">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-84be9-dashboard-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: dark theme › open mobile menu meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="3.337">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-34052-bile-menu-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: dark theme › open user menu meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="2.859">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-0b2fe-user-menu-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: dark theme › sign-out error meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="3.428">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-9a088-out-error-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="accessibility: dark theme › not-found meets WCAG 2.1 AA" classname="accessibility.spec.ts" time="1.353">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/accessibility-accessibilit-7dee6-not-found-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="api-docs.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="2" failures="0" skipped="0" time="2.814" errors="0">
+<testcase name="api docs (dev only) › Swagger UI lists every operation and loads only from the app origin" classname="api-docs.spec.ts" time="0.76">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/api-docs-api-docs-dev-only-7792d-ds-only-from-the-app-origin-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="api docs (dev only) › the spec the page loads is an OpenAPI 3.1 document" classname="api-docs.spec.ts" time="2.054">
+</testcase>
+</testsuite>
+<testsuite name="app.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="13" failures="0" skipped="0" time="43.743" errors="0">
+<testcase name="app: session check › a reload waits for the session check without leaving the URL" classname="app.spec.ts" time="7.535">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-session-check-a-re-5d9ff-eck-without-leaving-the-URL-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="app: session check › a signed-out visit waits for the session check, then goes to sign-in" classname="app.spec.ts" time="4.136">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-session-check-a-si-ca7f2--check-then-goes-to-sign-in-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="app: session check › a failed session check offers a retry instead of signing out" classname="app.spec.ts" time="4.603">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-session-check-a-fa-db7f9-etry-instead-of-signing-out-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="app: session check › without a session the check ends on sign-in, with no error" classname="app.spec.ts" time="1.087">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-session-check-with-5f292-ds-on-sign-in-with-no-error-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="app: guards › signed out, the dashboard is never rendered" classname="app.spec.ts" time="0.372">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-guards-signed-out-the-dashboard-is-never-rendered-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="app: guards › after sign-out, back shows no protected content" classname="app.spec.ts" time="4.627">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-guards-after-sign--65208--shows-no-protected-content-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="app: guards › signed in, the sign-in page sends to the dashboard" classname="app.spec.ts" time="2.247">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-guards-signed-in-t-d1ef1-page-sends-to-the-dashboard-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="app: guards › back right after sign-in shows no usable sign-in form" classname="app.spec.ts" time="2.53">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-guards-back-right--7c28a-hows-no-usable-sign-in-form-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="app: URLs and history › a deep link to sign-in works signed out" classname="app.spec.ts" time="1.06">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-URLs-and-history-a-4f279-to-sign-in-works-signed-out-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="app: URLs and history › a deep link and a reload of the dashboard keep the URL" classname="app.spec.ts" time="4.969">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-URLs-and-history-a-590d8--the-dashboard-keep-the-URL-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="app: URLs and history › back and forward show the matching page, title and focus" classname="app.spec.ts" time="5.899">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-URLs-and-history-b-f0143-tching-page-title-and-focus-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="app: URLs and history › an unknown URL signed in shows not-found with a link to the dashboard" classname="app.spec.ts" time="3.532">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-URLs-and-history-a-83019-ith-a-link-to-the-dashboard-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="app: URLs and history › an unknown URL signed out shows not-found, and its link ends on sign-in" classname="app.spec.ts" time="1.146">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/app-app-URLs-and-history-a-f912a-nd-its-link-ends-on-sign-in-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="categories.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="6" failures="0" skipped="0" time="39.353" errors="0">
+<testcase name="the picker lists both levels, names the level and filters as the user types" classname="categories.spec.ts" time="3.768">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/categories-the-picker-list-054bd-d-filters-as-the-user-types-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="the open category list passes axe and keeps the rest of the page inert" classname="categories.spec.ts" time="6.257">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/categories-the-open-catego-2e011--the-rest-of-the-page-inert-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a top-level category can be chosen and fits a 320px screen" classname="categories.spec.ts" time="6.299">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/categories-a-top-level-cat-d0dba-sen-and-fits-a-320px-screen-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a failed category load shows an error that can be retried" classname="categories.spec.ts" time="5.298">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/categories-a-failed-catego-b8a74-n-error-that-can-be-retried-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="an own top-level category is selectable at once and used on save" classname="categories.spec.ts" time="9.796">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/categories-an-own-top-leve-64a15-le-at-once-and-used-on-save-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="an own subcategory is selectable at once, a system name clash is a field error" classname="categories.spec.ts" time="7.935">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/categories-an-own-subcateg-7d63b-name-clash-is-a-field-error-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="design-system.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="10" failures="0" skipped="0" time="17.932" errors="0">
+<testcase name="design system: tokens › sign-in and dashboard take background, text and font from the tokens" classname="design-system.spec.ts" time="2.493">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/design-system-design-syste-5f0c8-xt-and-font-from-the-tokens-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="design system: tokens › the theme follows the operating system, live, and nothing is stored" classname="design-system.spec.ts" time="3.209">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/design-system-design-syste-1bf29--live-and-nothing-is-stored-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="design system: light theme › field borders and the focus indicator have 3:1 contrast" classname="design-system.spec.ts" time="0.533">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/design-system-design-syste-c00b8-indicator-have-3-1-contrast-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="design system: light theme › navigation icons have 3:1 contrast" classname="design-system.spec.ts" time="2.011">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/design-system-design-syste-e5ea6-ion-icons-have-3-1-contrast-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="design system: light theme › fields and buttons are operated by keyboard with visible focus" classname="design-system.spec.ts" time="1.762">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/design-system-design-syste-17483-keyboard-with-visible-focus-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="design system: light theme › the sign-in form is filled and sent by keyboard with visible focus" classname="design-system.spec.ts" time="0.836">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/design-system-design-syste-a52a3-keyboard-with-visible-focus-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="design system: dark theme › field borders and the focus indicator have 3:1 contrast" classname="design-system.spec.ts" time="0.555">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/design-system-design-syste-d7dac-indicator-have-3-1-contrast-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="design system: dark theme › navigation icons have 3:1 contrast" classname="design-system.spec.ts" time="1.401">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/design-system-design-syste-864e5-ion-icons-have-3-1-contrast-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="design system: dark theme › fields and buttons are operated by keyboard with visible focus" classname="design-system.spec.ts" time="3.109">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/design-system-design-syste-e52ef-keyboard-with-visible-focus-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="design system: dark theme › the sign-in form is filled and sent by keyboard with visible focus" classname="design-system.spec.ts" time="2.023">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/design-system-design-syste-f387b-keyboard-with-visible-focus-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="document-details.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="9" failures="0" skipped="0" time="64.123" errors="0">
+<testcase name="a valid form completes a draft and the list shows the expense" classname="document-details.spec.ts" time="7.255">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-details-a-valid-f-45495--the-list-shows-the-expense-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="the amount takes as many decimals as the currency has" classname="document-details.spec.ts" time="11.242">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-details-the-amoun-f7255-ecimals-as-the-currency-has-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="invalid values are marked field by field and keep what was typed" classname="document-details.spec.ts" time="6.435">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-details-invalid-v-cdc48-eld-and-keep-what-was-typed-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a complete document opens prefilled, saves edits and keeps its file" classname="document-details.spec.ts" time="9.898">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-details-a-complet-466e2-es-edits-and-keeps-its-file-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="the vendor search waits for a pause in typing and cancels the stale request" classname="document-details.spec.ts" time="6.448">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-details-the-vendo-0920b-d-cancels-the-stale-request-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a failed vendor search is reported in the open list, which passes axe" classname="document-details.spec.ts" time="5.005">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-details-a-failed--58648--open-list-which-passes-axe-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a new vendor needs a valid NIP and completes the document" classname="document-details.spec.ts" time="7.696">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-details-a-new-ven-ad5ac--and-completes-the-document-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="view and download serve the stored bytes with the cookie only" classname="document-details.spec.ts" time="4.201">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-details-view-and--47d60--bytes-with-the-cookie-only-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a second submit while saving sends no second request, a failed save can be retried" classname="document-details.spec.ts" time="5.943">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-details-a-second--ae05f--failed-save-can-be-retried-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="document-extras.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="5" failures="0" skipped="0" time="28.638" errors="0">
+<testcase name="number, dates, payment, place and buyer save on a draft and show after reload" classname="document-extras.spec.ts" time="6.628">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-extras-number-dat-aa130-draft-and-show-after-reload-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a reversed billing period and a bad buyer NIP are field errors; a complete document saves extras" classname="document-extras.spec.ts" time="5.845">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-extras-a-reversed-e7397-plete-document-saves-extras-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="items are added, edited, reordered by keyboard and removed; the default category shows" classname="document-extras.spec.ts" time="5.344">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-extras-items-are--c660b--the-default-category-shows-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a discount or line total above the product is refused; a printed total that differs saves" classname="document-extras.spec.ts" time="4.619">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-extras-a-discount-f1184-ed-total-that-differs-saves-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="VAT lines are added, edited and removed and persist after reload" classname="document-extras.spec.ts" time="6.202">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-extras-VAT-lines--de0fb-ed-and-persist-after-reload-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="document-saves.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="4" failures="0" skipped="0" time="31.718" errors="0">
+<testcase name="two sections saved at once are sent in order and both are kept" classname="document-saves.spec.ts" time="7.509">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-saves-two-section-43db3--in-order-and-both-are-kept-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="quick kind changes are saved in order and the last one wins" classname="document-saves.spec.ts" time="9.755">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-saves-quick-kind--22682-order-and-the-last-one-wins-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a document reopened while its save is running shows the saved details" classname="document-saves.spec.ts" time="7.955">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-saves-a-document--f4847-ing-shows-the-saved-details-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="an answer arriving after another document was opened stays with its own document" classname="document-saves.spec.ts" time="6.499">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/document-saves-an-answer-a-69d22-stays-with-its-own-document-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="documents.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="12" failures="0" skipped="0" time="46.058" errors="0">
+<testcase name="the navigation leads to Documents and marks it current" classname="documents.spec.ts" time="2.564">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-the-navigation-l-86017-uments-and-marks-it-current-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="on a phone › the menu leads to Documents and marks it current" classname="documents.spec.ts" time="2.449">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-on-a-phone-the-m-efbdb-uments-and-marks-it-current-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="entries are newest first and show their facts per status" classname="documents.spec.ts" time="5.211">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-entries-are-newe-9de65-show-their-facts-per-status-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="the list moves by keyboard and opens a document" classname="documents.spec.ts" time="2.619">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-the-list-moves-by-keyboard-and-opens-a-document-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a new upload refreshing the list keeps keyboard focus in the list" classname="documents.spec.ts" time="3.115">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-a-new-upload-ref-fd811--keyboard-focus-in-the-list-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="the drafts filter shows only drafts and the count of all drafts" classname="documents.spec.ts" time="2.369">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-the-drafts-filte-7953d-and-the-count-of-all-drafts-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a document deleted elsewhere shows a clear message and refreshes the list" classname="documents.spec.ts" time="6.238">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-a-document-delet-be253-sage-and-refreshes-the-list-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a slow list shows a loading state" classname="documents.spec.ts" time="4.646">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-a-slow-list-shows-a-loading-state-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a failed list shows an error with &quot;Try again&quot;" classname="documents.spec.ts" time="3.095">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-a-failed-list-shows-an-error-with-Try-again--chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a failed background reload keeps the list and offers &quot;Try again&quot;" classname="documents.spec.ts" time="4.879">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-a-failed-backgro-60198--list-and-offers-Try-again--chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="switching the filter cancels the list request still running" classname="documents.spec.ts" time="4.947">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-switching-the-fi-2dc24--list-request-still-running-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a status this version does not know shows a neutral label and no error" classname="documents.spec.ts" time="3.926">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-a-status-this-ve-67c78--neutral-label-and-no-error-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="keyboard.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="2" failures="0" skipped="0" time="6.016" errors="0">
+<testcase name="keyboard: desktop › a keyboard user signs in, navigates, opens the user menu and signs out" classname="keyboard.spec.ts" time="2.897">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/keyboard-keyboard-desktop--8a287-the-user-menu-and-signs-out-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="keyboard: mobile › a keyboard user signs in, opens the menu, opens the user menu and signs out" classname="keyboard.spec.ts" time="3.119">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/keyboard-keyboard-mobile-a-3bbff-the-user-menu-and-signs-out-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="layout.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="11" failures="0" skipped="0" time="35.597" errors="0">
+<testcase name="layout: desktop › the navigation is a sidebar beside the main content, without a menu button" classname="layout.spec.ts" time="1.996">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/layout-layout-desktop-the--1dff0-ntent-without-a-menu-button-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="layout: desktop › the sidebar marks the current page and links to the dashboard and documents" classname="layout.spec.ts" time="1.524">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/layout-layout-desktop-the--a8f50-the-dashboard-and-documents-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="layout: desktop › the dashboard welcomes the user and offers no action yet" classname="layout.spec.ts" time="1.908">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/layout-layout-desktop-the--8eeef-er-and-offers-no-action-yet-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="layout: desktop › every page has one main and one level-1 heading; the layout adds banner and navigation" classname="layout.spec.ts" time="6.703">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/layout-layout-desktop-ever-67fb4--adds-banner-and-navigation-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="layout: desktop › the skip link is the first stop and moves focus to main" classname="layout.spec.ts" time="4.728">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/layout-layout-desktop-the--a5c5d-top-and-moves-focus-to-main-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="layout: desktop › Escape closes the user menu and returns focus to its button" classname="layout.spec.ts" time="4.011">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/layout-layout-desktop-Esca-d5c9d-returns-focus-to-its-button-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="layout: mobile › the navigation is behind a menu button that opens and closes it" classname="layout.spec.ts" time="3.127">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/layout-layout-mobile-the-n-6b5fb-on-that-opens-and-closes-it-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="layout: mobile › choosing the current page closes the menu and keeps the dashboard" classname="layout.spec.ts" time="4.241">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/layout-layout-mobile-choos-4e515-enu-and-keeps-the-dashboard-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="layout: mobile › the menu marks the current page and links to the dashboard and documents" classname="layout.spec.ts" time="1.425">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/layout-layout-mobile-the-m-461e1-the-dashboard-and-documents-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="layout: mobile › Escape closes the menu and returns focus to the menu button" classname="layout.spec.ts" time="1.769">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/layout-layout-mobile-Escap-a624d-ns-focus-to-the-menu-button-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="layout: mobile › the layout has banner and main landmarks and one level-1 heading" classname="layout.spec.ts" time="4.165">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/layout-layout-mobile-the-l-c9b0a-rks-and-one-level-1-heading-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="responsive.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="11" failures="0" skipped="0" time="33.644" errors="0">
+<testcase name="responsive: 320px › sign-in, with and without an error, fits the width" classname="responsive.spec.ts" time="4.472">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/responsive-responsive-320p-99438-out-an-error-fits-the-width-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="responsive: 320px › the dashboard and its menus fit the width, and sign-out works" classname="responsive.spec.ts" time="5.133">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/responsive-responsive-320p-0a4ae-he-width-and-sign-out-works-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="responsive: 320px › not-found fits the width" classname="responsive.spec.ts" time="1.743">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/responsive-responsive-320px-not-found-fits-the-width-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="responsive: 360px › sign-in, with and without an error, fits the width" classname="responsive.spec.ts" time="2.977">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/responsive-responsive-360p-b39fb-out-an-error-fits-the-width-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="responsive: 360px › the dashboard and its menus fit the width, and sign-out works" classname="responsive.spec.ts" time="4.623">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/responsive-responsive-360p-ae6a4-he-width-and-sign-out-works-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="responsive: 360px › not-found fits the width" classname="responsive.spec.ts" time="1.798">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/responsive-responsive-360px-not-found-fits-the-width-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="responsive: 1280px › sign-in, with and without an error, fits the width" classname="responsive.spec.ts" time="2.566">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/responsive-responsive-1280-bed03-out-an-error-fits-the-width-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="responsive: 1280px › the dashboard and its menus fit the width, and sign-out works" classname="responsive.spec.ts" time="4.436">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/responsive-responsive-1280-4c12b-he-width-and-sign-out-works-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="responsive: 1280px › not-found fits the width" classname="responsive.spec.ts" time="1.137">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/responsive-responsive-1280px-not-found-fits-the-width-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="responsive: long email at 320px › a 120-character email wraps and stays in the accessibility tree" classname="responsive.spec.ts" time="2.086">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/responsive-responsive-long-d242c-s-in-the-accessibility-tree-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="responsive: long email at 360px › a 120-character email wraps and stays in the accessibility tree" classname="responsive.spec.ts" time="2.673">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/responsive-responsive-long-3dbed-s-in-the-accessibility-tree-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="uploads.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="10" failures="0" skipped="0" time="77.725" errors="0">
+<testcase name="a JPEG, a PNG and a PDF upload in the background and become drafts" classname="uploads.spec.ts" time="6.721">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/uploads-a-JPEG-a-PNG-and-a-64d8e-ackground-and-become-drafts-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="the kind defaults to receipt; invoice and bill are recorded as chosen" classname="uploads.spec.ts" time="6.581">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/uploads-the-kind-defaults--f14d6-bill-are-recorded-as-chosen-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a mixed selection reports each invalid file and uploads the valid ones" classname="uploads.spec.ts" time="6.411">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/uploads-a-mixed-selection--7fff3--and-uploads-the-valid-ones-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a file of exactly 10 MB uploads through the real stack" classname="uploads.spec.ts" time="6.489">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/uploads-a-file-of-exactly--b71e7-oads-through-the-real-stack-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="answers that refuse a file are shown on it and never retried" classname="uploads.spec.ts" time="7.523">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/uploads-answers-that-refus-8bb38-own-on-it-and-never-retried-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a network error, a 500 and a 429 are retried with the same key, then succeed" classname="uploads.spec.ts" time="10.134">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/uploads-a-network-error-a--58cfe-h-the-same-key-then-succeed-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a dropped first answer is retried with the same key and leaves exactly one document" classname="uploads.spec.ts" time="6.123">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/uploads-a-dropped-first-an-22a97-leaves-exactly-one-document-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="a file that keeps failing is marked failed after 5 attempts and can be retried" classname="uploads.spec.ts" time="20.823">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/uploads-a-file-that-keeps--27775-attempts-and-can-be-retried-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="the panel stays and keeps counting across pages, by keyboard and accessibly" classname="uploads.spec.ts" time="3.809">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/uploads-the-panel-stays-an-5e42a--by-keyboard-and-accessibly-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="dropping files on the upload area queues them" classname="uploads.spec.ts" time="3.111">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/uploads-dropping-files-on-the-upload-area-queues-them-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="users.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="chromium" tests="17" failures="0" skipped="0" time="43.301" errors="0">
+<testcase name="users: sign-in › the sign-in form has labelled, required fields and meets WCAG 2.1 AA" classname="users.spec.ts" time="0.952">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-sign-in-the-si-9e997-ields-and-meets-WCAG-2-1-AA-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: sign-in › Enter signs in with one request and lands on the dashboard" classname="users.spec.ts" time="1.511">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-sign-in-Enter--e3ba2--and-lands-on-the-dashboard-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: sign-in › empty or malformed input is not sent" classname="users.spec.ts" time="1.332">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-sign-in-empty-or-malformed-input-is-not-sent-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: sign-in › while signing in the button is disabled, progress is announced and repeats are ignored" classname="users.spec.ts" time="1.496">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-sign-in-while--3e214-ced-and-repeats-are-ignored-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: sign-in › a wrong password is announced, sets no session and can be corrected" classname="users.spec.ts" time="2.148">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-sign-in-a-wron-881db-ession-and-can-be-corrected-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: sign-in › an unreachable server is announced and a retry works once back online" classname="users.spec.ts" time="2.559">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-sign-in-an-unr-e8ef5-etry-works-once-back-online-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: sign-in › a redirect parameter never leaves the app" classname="users.spec.ts" time="1.947">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-sign-in-a-redi-44abe-ameter-never-leaves-the-app-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: session cookie › the token stays in an HttpOnly cookie, out of JavaScript, URL and storage" classname="users.spec.ts" time="1.977">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-session-cookie-0803c--JavaScript-URL-and-storage-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: session cookie › the session survives a reload" classname="users.spec.ts" time="3.927">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-session-cookie-the-session-survives-a-reload-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: session cookie › every request goes to the app origin" classname="users.spec.ts" time="3.856">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-session-cookie-4815e-uest-goes-to-the-app-origin-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: session cookie › the API refuses requests without a session" classname="users.spec.ts" time="0.533">
+</testcase>
+<testcase name="users: user menu and sign-out › the user menu shows the user and signs out (desktop)" classname="users.spec.ts" time="3.577">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-user-menu-and--1a95f-user-and-signs-out-desktop--chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: user menu and sign-out › the user menu shows the user and signs out (mobile)" classname="users.spec.ts" time="4.795">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-user-menu-and--94a70--user-and-signs-out-mobile--chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: user menu and sign-out › signing out twice while pending sends one request and announces progress" classname="users.spec.ts" time="3.304">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-user-menu-and--c438d-uest-and-announces-progress-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: user menu and sign-out › a failed sign-out keeps the user signed in, and a retry signs out" classname="users.spec.ts" time="3.42">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-user-menu-and--7df11-ed-in-and-a-retry-signs-out-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: user menu and sign-out › signing out after the session ended elsewhere leads to sign-in without an error" classname="users.spec.ts" time="3.757">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-user-menu-and--3cb48-to-sign-in-without-an-error-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="users: user menu and sign-out › a reload after the session ended leads to sign-in" classname="users.spec.ts" time="2.21">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/users-users-user-menu-and--8a546-sion-ended-leads-to-sign-in-chromium/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="bulk-uploads.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="bulk" tests="5" failures="0" skipped="0" time="30.007" errors="0">
+<testcase name="100 dropped files upload 3 at a time while the user keeps working" classname="bulk-uploads.spec.ts" time="5.623">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/bulk-uploads-100-dropped-f-5cb80-hile-the-user-keeps-working-bulk/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="after loading many pages the list keeps few rows in the page" classname="bulk-uploads.spec.ts" time="1.511">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/bulk-uploads-after-loading-cbcbc--keeps-few-rows-in-the-page-bulk/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="100 files chosen by keyboard: a reload keeps the uploaded ones and sends no more" classname="bulk-uploads.spec.ts" time="9.371">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/bulk-uploads-100-files-cho-b9b6b-aded-ones-and-sends-no-more-bulk/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="signing out during a batch stops it and leaves no upload data behind" classname="bulk-uploads.spec.ts" time="8.799">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/bulk-uploads-signing-out-d-bc01b-eaves-no-upload-data-behind-bulk/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="an expired session during a batch stops it and asks to sign in again" classname="bulk-uploads.spec.ts" time="4.703">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/bulk-uploads-an-expired-se-366e9-t-and-asks-to-sign-in-again-bulk/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="documents-isolated.spec.ts" timestamp="2026-12-07T15:48:36.604Z" hostname="isolated" tests="4" failures="0" skipped="0" time="15.108" errors="0">
+<testcase name="a user without documents sees the empty state; a filter without match its own" classname="documents-isolated.spec.ts" time="4.66">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-isolated-a-user--20c11-ilter-without-match-its-own-isolated/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="the draft count follows the server after a draft is completed" classname="documents-isolated.spec.ts" time="1.445">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-isolated-the-dra-0921a--after-a-draft-is-completed-isolated/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="&quot;Load more&quot; by keyboard keeps focus, then the end of the list takes it" classname="documents-isolated.spec.ts" time="6.113">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-isolated--Load-m-b2d3a-he-end-of-the-list-takes-it-isolated/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="deleting asks first; Cancel keeps the document, Delete removes it and its file" classname="documents-isolated.spec.ts" time="2.89">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|artifacts/documents-isolated-deletin-3c0aa-ete-removes-it-and-its-file-isolated/test-finished-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+</testsuites>

@@ -449,3 +449,13 @@
 {"ts":"2026-12-07T15:46:48.315Z","event":"session-start","stage":"quality-gate","sessionId":"f25b0f1a-d961-44d3-b324-522c0f0e33b4"}
 {"ts":"2026-12-07T15:47:47.021Z","event":"session-end","stage":"quality-gate","sessionId":"f25b0f1a-d961-44d3-b324-522c0f0e33b4","endedBy":"completed","percent":33,"costUsd":0.39644530000000006}
 {"ts":"2026-12-07T15:47:47.024Z","event":"stage-finished","stage":"quality-gate","status":"PASS","findings":{"critical":0,"high":0,"medium":2,"low":4}}
+{"ts":"2026-12-07T15:47:47.082Z","event":"committed","stage":"quality-gate"}
+{"ts":"2026-12-07T15:47:47.083Z","event":"session-begin","stage":"verify","agent":"verifier","iteration":3}
+{"ts":"2026-12-07T15:47:47.288Z","event":"session-start","stage":"verify","sessionId":"ebb95b51-82f0-4d75-b88e-0830976c0981"}
+{"ts":"2026-12-07T15:49:49.880Z","event":"handoff-requested","stage":"verify","percent":52,"handoffPath":"docs/features/document-upload/handoffs/HANDOFF-document-upload-verifier-01.md"}
+{"ts":"2026-12-07T15:50:41.260Z","event":"session-end","stage":"verify","sessionId":"ebb95b51-82f0-4d75-b88e-0830976c0981","endedBy":"handoff","percent":55,"costUsd":1.5146160000000004}
+{"ts":"2026-12-07T15:50:41.265Z","event":"session-begin","stage":"verify","agent":"verifier","handoffIn":"docs/features/document-upload/handoffs/HANDOFF-document-upload-verifier-01.md","iteration":3}
+{"ts":"2026-12-07T15:50:41.506Z","event":"session-start","stage":"verify","sessionId":"9ce6f1cb-9a41-48e9-84b8-ea45ee3921cb"}
+{"ts":"2026-12-07T15:56:02.775Z","event":"handoff-requested","stage":"verify","percent":54,"handoffPath":"docs/features/document-upload/handoffs/HANDOFF-document-upload-verifier-02.md"}
+{"ts":"2026-12-07T15:56:03.322Z","event":"session-end","stage":"verify","sessionId":"9ce6f1cb-9a41-48e9-84b8-ea45ee3921cb","endedBy":"completed","percent":54,"costUsd":1.9242111000000002}
+{"ts":"2026-12-07T15:56:03.324Z","event":"stage-finished","stage":"verify","status":"FAIL","findings":{"critical":1,"high":9,"medium":2,"low":8},"responsible":"be"}

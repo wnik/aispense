@@ -1,0 +1,20 @@
+Production smoke test, 2026-12-07T15:51:12Z
+PASS  GET / serves the app over HTTPS (200)
+PASS  HTTP redirects to the same URL over HTTPS (301)
+PASS  GET /api/users/me without a session is 401 JSON
+PASS  responses do not reveal the PHP version (no X-Powered-By)
+PASS  GET /api/docs without a session is 404 JSON (no API docs in production)
+PASS  GET /api/docs/openapi.json without a session is 404 JSON (no API docs in production)
+PASS  GET /api/docs/assets/swagger-ui-bundle.js without a session is 404 JSON (no API docs in production)
+PASS  POST /api/sessions with a wrong password is 401
+PASS  POST /api/sessions is 204, sets __Host-jwt (Secure, HttpOnly, SameSite=Strict, Path=/, no Domain), no token in the body
+PASS  GET /api/users/me with the session cookie returns the user (200)
+PASS  GET /api/docs with a session is 404 JSON (no API docs in production)
+PASS  GET /api/docs/openapi.json with a session is 404 JSON (no API docs in production)
+PASS  GET /api/docs/assets/swagger-ui-bundle.js with a session is 404 JSON (no API docs in production)
+PASS  POST /api/documents stores the file as a draft document (201)
+PASS  a retried upload with the same Idempotency-Key returns the same document (200, Idempotent-Replayed)
+PASS  GET /api/documents lists the draft (200)
+PASS  PUT /api/documents/{id}/details with a vendor and the system subcategory fuel completes the document (200)
+FAIL  GET /api/documents/{id}/file serves the stored bytes
+      status=403 body={"id":"01a25133-b923-73bb-808d-afcb697a51aa","status":"complete","kind":"invoice","uploadedAt":"2026-12-07T15:51:13+00:00","fileName":"smoke.png","contentType":"image\/png","expenseDate":"2026-12-07","amount":"250.00","currency":"PLN","vendor":{"id":"01a25133-b944-7c08-bbcc-4d2a28edced8","name":"Smo
