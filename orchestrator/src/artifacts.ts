@@ -132,10 +132,46 @@ export function readmeDiagram(readme: string): { source: string } | { error: str
   return { source: mermaid[1] };
 }
 
-/** The README diagram's problems; empty when it is present and well-formed. */
+/** The README diagram is a high-level overview: these limits keep it from growing into a design document. */
+export const DIAGRAM_MAX_NODES = 15;
+export const DIAGRAM_MAX_NODE_LABEL = 50;
+export const DIAGRAM_MAX_EDGE_LABEL = 25;
+
+/** Labelled node definitions (`id["label"]`, `id(["label"])`, `id[("label")]`, …), subgraph titles excluded. */
+const NODE_DEF = /(?:^|[\s;&>-])([A-Za-z_][\w]*)\s*(?:\[\[|\[\(|\(\[|\(\(|\{\{|\[|\(|\{|>)\s*"([^"]*)"/g;
+const EDGE_LABEL = /\|\s*"?([^|"]*)"?\s*\|/g;
+
+/** Problems that make the diagram too detailed for a high-level overview. */
+function diagramDetailErrors(source: string): string[] {
+  const nodes = new Map<string, string>();
+  const edgeLabels: string[] = [];
+  for (const line of source.split('\n')) {
+    if (/^\s*(subgraph|%%)/.test(line)) continue;
+    for (const m of line.matchAll(NODE_DEF)) nodes.set(m[1], m[2]);
+    for (const m of line.matchAll(EDGE_LABEL)) edgeLabels.push(m[1].trim());
+  }
+  const errors: string[] = [];
+  const hint = 'The README diagram is a high-level overview (see "Architecture diagram" in AGENTS.md); put the detail in architecture.md.';
+  if (nodes.size > DIAGRAM_MAX_NODES) {
+    errors.push(`The README diagram has ${nodes.size} nodes; at most ${DIAGRAM_MAX_NODES} are allowed. ${hint}`);
+  }
+  for (const [id, label] of nodes) {
+    if (label.length > DIAGRAM_MAX_NODE_LABEL) {
+      errors.push(`Node "${id}" has a ${label.length}-character label; at most ${DIAGRAM_MAX_NODE_LABEL} are allowed. ${hint}`);
+    }
+  }
+  for (const label of edgeLabels) {
+    if (label.length > DIAGRAM_MAX_EDGE_LABEL) {
+      errors.push(`Edge label "${label}" is longer than ${DIAGRAM_MAX_EDGE_LABEL} characters. ${hint}`);
+    }
+  }
+  return errors;
+}
+
+/** The README diagram's problems; empty when it is present, well-formed and high-level. */
 export function readmeDiagramErrors(readme: string): string[] {
   const diagram = readmeDiagram(readme);
-  return 'error' in diagram ? [diagram.error] : [];
+  return 'error' in diagram ? [diagram.error] : diagramDetailErrors(diagram.source);
 }
 
 /** Test types a requirement may be verified with: the real application, never unit tests. */
@@ -251,7 +287,7 @@ export function contractFor(stage: Stage, feature: string): string {
       ? `"## Evidence": one line per matrix ID with PASS and its test, and links to the reports under evidence/ (e.g. \`evidence/e2e/html/index.html\`), which must exist, including ${SMOKE_REPORT} ending with "${SMOKE_PASSED}" (checked when status is PASS).`
       : '',
     stage.id === 'architecture'
-      ? `Create or update the Mermaid architecture diagram in README.md between "${DIAGRAM_START}" and "${DIAGRAM_END}" (checked when status is DONE).`
+      ? `Create or update the high-level Mermaid architecture diagram in README.md between "${DIAGRAM_START}" and "${DIAGRAM_END}": at most ${DIAGRAM_MAX_NODES} nodes, node labels up to ${DIAGRAM_MAX_NODE_LABEL} and edge labels up to ${DIAGRAM_MAX_EDGE_LABEL} characters (checked when status is DONE).`
       : '',
     'No placeholders (TODO, TBD, FIXME, lorem ipsum) outside code blocks.',
   ]

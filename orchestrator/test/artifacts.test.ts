@@ -76,6 +76,25 @@ test('the README architecture diagram must be one non-empty Mermaid block betwee
   assert.equal(readmeDiagramErrors(block('```mermaid\nflowchart LR\n```') + block('```mermaid\nflowchart LR\n```')).length, 1);
 });
 
+test('the README architecture diagram must stay high-level', () => {
+  const block = (body: string) => `# App\n\n${DIAGRAM_START}\n\`\`\`mermaid\nflowchart TB\n${body}\n\`\`\`\n${DIAGRAM_END}\n`;
+  const overview = [
+    'user(["User (browser)"])',
+    'subgraph API["Backend: Symfony REST API, every context of the system in one box"]',
+    '  identity["Identity: users and sign-in"]',
+    'end',
+    'db[("MySQL")]',
+    'user -->|"HTTPS /api"| identity',
+    'identity --> db',
+  ].join('\n');
+  assert.deepEqual(readmeDiagramErrors(block(overview)), []);
+
+  const many = Array.from({ length: 16 }, (_, i) => `n${i}["Node ${i}"]`).join('\n');
+  assert.equal(readmeDiagramErrors(block(many)).length, 1);
+  assert.equal(readmeDiagramErrors(block(`a["${'x'.repeat(51)}"]`)).length, 1);
+  assert.equal(readmeDiagramErrors(block(`a["A"]\nb["B"]\na -->|"${'y'.repeat(26)}"| b`)).length, 1);
+});
+
 test('the README architecture diagram source is the Mermaid block between the markers', () => {
   const readme = `# App\n\n${DIAGRAM_START}\n\`\`\`mermaid\nflowchart LR\n  A --> B\n\`\`\`\n${DIAGRAM_END}\n`;
   assert.deepEqual(readmeDiagram(readme), { source: 'flowchart LR\n  A --> B\n' });

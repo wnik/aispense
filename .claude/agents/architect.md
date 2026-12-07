@@ -61,13 +61,13 @@ flowchart TB
 - Use exactly one Mermaid `flowchart TB` block (top to bottom, so the image stays readable in the README). The orchestrator rejects the stage if the markers or the Mermaid block are missing or empty, or if the diagram does not render.
 - Do not touch `docs/architecture.svg`: the orchestrator renders it from your Mermaid block.
 - Update the diagram, don't replace it: keep what still exists and add, change or remove only what this feature changes.
-- Keep it a system overview at the level of containers and modules. Nodes are only: the user's browser, frontend modules (`src/features/<module>`), backend bounded contexts (`src/<Context>`) and the Shared kernel, the proxy, data stores and external services (OCR, AI providers, storage). Label each with its name and a few words on what it does.
-- Edges show who calls whom and how (HTTP, a Contract or an integration event between contexts, a database, an external API).
-- Never draw files, classes, layers (Domain/Application/Infrastructure), Redux internals or individual endpoints: `AGENTS.md` already defines that structure, and the per-feature detail belongs in `architecture.md`. A new feature usually adds one or two nodes.
-- Draw dependency arrows in their real direction: inward toward the Domain. Draw an adapter that implements a domain port as a dotted arrow: `orm -.->|implements ports| domain`.
-- Use real names and paths from the repository and from this architecture. Do not draw components that neither exist nor are designed here.
+- It is a **high-level** system overview (C4 container level) that someone new reads in ten seconds. Nodes are only: the user, the frontend SPA (**one** node, never its modules), the proxy, the backend with **one node per bounded context** (`src/<Context>`), queues and workers, data stores (one node per store, not per table) and external services (OCR, AI providers). Do not draw the Shared kernel, Contract nodes, dev-only tools (Swagger UI) or frontend modules.
+- Label each node with its name and at most a few words on its responsibility (≤ 50 characters), e.g. `document["Document: expense documents"]`. No lists of pages, tables, endpoints, paths, cookies, limits, sizes or libraries in labels.
+- Edges show who calls whom and how, in a word or two (≤ 25 characters): `HTTPS`, `FastCGI`, `Contract`, `event`, `SQL`, `queue`. One edge per pair of nodes.
+- Never draw files, classes, layers (Domain/Application/Infrastructure), ports and adapters, Redux internals or individual endpoints: `AGENTS.md` already defines that structure, and the per-feature detail belongs in `architecture.md`. A new feature adds a node only when it adds a bounded context, a store, a queue/worker or an external service; otherwise the diagram stays as it is.
+- Use real names from the repository and from this architecture. Do not draw components that neither exist nor are designed here.
 - Quote every node label (`id["label"]`) so slashes, parentheses and colons render.
-- Keep it readable: group by layer and module rather than drawing every class. Past about 30 nodes, collapse a module into one node.
+- The orchestrator rejects the stage if the diagram has more than 15 nodes, a node label over 50 characters or an edge label over 25 characters.
 
 ## Rules
 

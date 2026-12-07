@@ -87,6 +87,13 @@ DONE architecture stage unless the markers hold a non-empty `mermaid` block that
 it then regenerates the image `docs/architecture.svg` that `README.md` shows. Never edit
 that image by hand.
 
+The diagram is **high-level** (C4 container level): the user, the frontend as one node, the
+proxy, one node per backend bounded context, queues and workers, data stores and external
+services, with short labels and protocol-only edges. No frontend modules, Shared kernel,
+Contracts, layers, classes, endpoints, tables, paths or limits: that detail belongs in
+`architecture.md`. The orchestrator enforces at most 15 nodes, node labels up to 50
+characters and edge labels up to 25.
+
 ## Severity
 
 All reviews and gates use the same scale. Critical and high findings block a gate.

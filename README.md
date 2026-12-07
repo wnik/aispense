@@ -54,53 +54,25 @@ in every feature. After editing it by hand (only between the markers), run
 ```mermaid
 flowchart TB
     user(["User (browser)"])
-    developer(["Developer (browser, dev only): Swagger UI"])
+    spa["Frontend: React SPA"]
+    proxy["Proxy: nginx"]
 
-    subgraph FE["Frontend: React SPA"]
-        app["src/app: router, route guards, app layout with upload panel slot, navigation, dashboard, Documents and not-found pages"]
-        users["src/features/users: sign-in page, session check, user menu, sign-out"]
-        uploads["src/features/uploads: background upload queue, retries, progress panel"]
-        documentsfe["src/features/documents: Documents page, status, drafts filter, details/items forms"]
-        pickers["src/features/categories + vendors: two-level category picker, vendor search"]
-        sharedfe["src/shared: design system (SCSS tokens as CSS custom properties, light/dark themes, CSS Modules, React Aria components), API client"]
+    subgraph API["Backend: Symfony REST API"]
+        identity["Identity: users and sign-in"]
+        document["Document: expense documents"]
     end
 
-    proxy["nginx (prod) / Vite proxy (dev): TLS, /api, 11 MB uploads, X-Accel-Redirect /_documents"]
+    db[("MySQL")]
+    files[("Document storage")]
 
-    subgraph BE["Backend: Symfony REST API under /api"]
-        identity["Identity: users, sessions (/api/sessions), current user (/api/users/me), __Host-jwt cookie auth, OpenAPI descriptions of its endpoints"]
-        identityContract["Identity Contract: CurrentUser"]
-        document["Document: documents with status, vendors, two-level categories, items, VAT lines; storage port"]
-        documentContract["Document Contract: ExpenseQuery (complete documents, sums by category)"]
-        shared["Shared kernel: JSON errors, OpenAPI 3.1 document from code attributes, Swagger UI and spec at /api/docs (dev only)"]
-    end
-
-    db[("MySQL: users, documents, vendors, categories (two levels), items, VAT lines, rate limits")]
-    files[("Shared documents folder /app/var/documents")]
-
-    user --> app
-    app -->|"public API (index.ts)"| users
-    app -->|"public API (index.ts)"| uploads
-    app -->|"public API (index.ts)"| documentsfe
-    uploads -->|"public API (index.ts)"| documentsfe
-    documentsfe -->|"public API (index.ts)"| pickers
-    app --> sharedfe
-    users --> sharedfe
-    uploads --> sharedfe
-    documentsfe --> sharedfe
-    pickers --> sharedfe
-    sharedfe -->|"HTTPS /api + __Host-jwt cookie"| proxy
-    developer -->|"HTTPS /api/docs (dev only)"| proxy
-    proxy -->|"FastCGI (prod) / HTTP (dev)"| BE
-    proxy -->|"internal location reads (read-only)"| files
-    identity -.->|"implements"| identityContract
-    identity -->|"error schema, OpenAPI attributes"| shared
-    identity --> db
-    document -->|"Contract"| identityContract
-    document -.->|"implements"| documentContract
-    document -->|"error schema, OpenAPI attributes, Doctrine types"| shared
-    document --> db
-    document -->|"filesystem adapter writes"| files
+    user --> spa
+    spa -->|"HTTPS /api"| proxy
+    proxy -->|"FastCGI"| API
+    proxy -->|"file downloads"| files
+    document -->|"Contract"| identity
+    identity -->|"SQL"| db
+    document -->|"SQL"| db
+    document -->|"storage port"| files
 ```
 <!-- architecture-diagram:end -->
 
