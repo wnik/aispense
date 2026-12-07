@@ -1,4 +1,4 @@
-Production smoke test, 2026-12-07T15:51:12Z
+Production smoke test, 2026-12-07T20:03:58Z
 PASS  GET / serves the app over HTTPS (200)
 PASS  HTTP redirects to the same URL over HTTPS (301)
 PASS  GET /api/users/me without a session is 401 JSON
@@ -16,5 +16,12 @@ PASS  POST /api/documents stores the file as a draft document (201)
 PASS  a retried upload with the same Idempotency-Key returns the same document (200, Idempotent-Replayed)
 PASS  GET /api/documents lists the draft (200)
 PASS  PUT /api/documents/{id}/details with a vendor and the system subcategory fuel completes the document (200)
-FAIL  GET /api/documents/{id}/file serves the stored bytes
-      status=403 body={"id":"01a25133-b923-73bb-808d-afcb697a51aa","status":"complete","kind":"invoice","uploadedAt":"2026-12-07T15:51:13+00:00","fileName":"smoke.png","contentType":"image\/png","expenseDate":"2026-12-07","amount":"250.00","currency":"PLN","vendor":{"id":"01a25133-b944-7c08-bbcc-4d2a28edced8","name":"Smo
+PASS  GET /api/documents/{id}/file serves the stored file byte for byte through nginx (200, image/png, nosniff, inline, private)
+PASS  the storage folder is internal to nginx (GET /_documents/ is 404)
+PASS  DELETE /api/documents/{id} is 204 and the file is gone (404)
+PASS  an unknown API route is 404 JSON
+PASS  DELETE /api/sessions/current is 204 and ends the session (GET /api/users/me is 401)
+PASS  without a session, upload and download are 401 JSON
+PASS  a 3 MB file uploads through nginx and PHP-FPM and is stored byte for byte (201)
+PASS  a file over 10 MB is refused (413)
+All production smoke checks passed.

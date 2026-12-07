@@ -1,0 +1,26 @@
+Document scale measurement (tests/Integration/Document/ScaleTest.php), 2026-12-07T20:04:25+00:00, 3 owners; rows: documents=2141, items=6000, vendors=60, categories=59
+Query paths (EXPLAIN):
+  list                 UNIQ_1483A5E9E7927C74, idx_documents_owner_id, PRIMARY
+  list, next page      UNIQ_1483A5E9E7927C74, idx_documents_owner_id, PRIMARY
+  list of drafts       UNIQ_1483A5E9E7927C74, idx_documents_owner_status_id, PRIMARY
+  summary              UNIQ_1483A5E9E7927C74, idx_documents_owner_status_id
+  detail with items    UNIQ_1483A5E9E7927C74, PRIMARY, uniq_document_items_document_position, uniq_document_vat_lines_document_position
+  lines replaced       UNIQ_1483A5E9E7927C74, PRIMARY, uniq_document_items_document_position, uniq_document_vat_lines_document_position
+  idempotent replay    UNIQ_1483A5E9E7927C74, PRIMARY, uniq_documents_owner_idempotency, uniq_document_items_document_position, uniq_document_vat_lines_document_position
+  vendor by tax id     UNIQ_1483A5E9E7927C74, PRIMARY, uniq_vendors_owner_tax_id
+  vendor search        UNIQ_1483A5E9E7927C74, idx_vendors_owner_name_key
+  categories           UNIQ_1483A5E9E7927C74, uniq_categories_owner_scope_name
+Latency, 40 runs each (ms):
+  endpoint                      p50      p95   budget
+  GET list                      1.9      2.0      200
+  GET list, next page           1.9      2.0      200
+  GET list of drafts            1.9      1.9      200
+  GET summary                   2.1      2.6      200
+  GET detail (200 items)        3.5      4.1      200
+  GET file                      2.9      5.8      200
+  GET categories                2.5      4.3      200
+  GET vendors search            2.1      2.4      200
+  POST upload                   4.9     10.3      300
+  PATCH document                3.0      3.6      300
+  PUT details                   3.4      3.6      300
+  PUT lines (200 items)        15.4     19.7      300
