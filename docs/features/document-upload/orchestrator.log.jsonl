@@ -521,3 +521,12 @@
 {"ts":"2026-12-07T20:06:50.187Z","event":"session-start","stage":"verify","sessionId":"e6d2fdbf-b0c2-43cb-b2cf-5c4aa4a8c25a"}
 {"ts":"2026-12-07T20:09:01.932Z","event":"session-end","stage":"verify","sessionId":"e6d2fdbf-b0c2-43cb-b2cf-5c4aa4a8c25a","endedBy":"completed","percent":35,"costUsd":0.9399761000000001}
 {"ts":"2026-12-07T20:09:01.975Z","event":"stage-finished","stage":"verify","status":"PASS","findings":{"critical":0,"high":0,"medium":4,"low":9}}
+{"ts":"2026-12-07T20:09:02.267Z","event":"committed","stage":"verify"}
+{"ts":"2026-12-07T20:09:02.268Z","event":"session-begin","stage":"docs","agent":"doc-writer","iteration":4}
+{"ts":"2026-12-07T20:09:02.486Z","event":"session-start","stage":"docs","sessionId":"70589b5b-1a4b-461b-beff-40e4ccf4dbb8"}
+{"ts":"2026-12-07T20:09:10.164Z","event":"handoff-requested","stage":"docs","percent":51,"handoffPath":"docs/features/document-upload/handoffs/HANDOFF-document-upload-doc-writer-01.md"}
+{"ts":"2026-12-07T20:10:01.328Z","event":"session-end","stage":"docs","sessionId":"70589b5b-1a4b-461b-beff-40e4ccf4dbb8","endedBy":"handoff","percent":63,"costUsd":0.6082539}
+{"ts":"2026-12-07T20:10:01.329Z","event":"session-begin","stage":"docs","agent":"doc-writer","handoffIn":"docs/features/document-upload/handoffs/HANDOFF-document-upload-doc-writer-01.md","iteration":4}
+{"ts":"2026-12-07T20:10:01.546Z","event":"session-start","stage":"docs","sessionId":"e47d8012-7c0a-4e15-a492-a2c6073de1e4"}
+{"ts":"2026-12-07T20:10:58.193Z","event":"session-end","stage":"docs","sessionId":"e47d8012-7c0a-4e15-a492-a2c6073de1e4","endedBy":"completed","percent":23,"costUsd":0.259905}
+{"ts":"2026-12-07T20:10:58.196Z","event":"stage-finished","stage":"docs","status":"DONE"}
