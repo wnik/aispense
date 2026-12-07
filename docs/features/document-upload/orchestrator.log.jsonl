@@ -433,3 +433,9 @@
 {"ts":"2026-12-07T15:31:28.433Z","event":"session-start","stage":"fe","sessionId":"d538b63f-f1ce-4014-a48f-7ee0168b1f77"}
 {"ts":"2026-12-07T15:40:48.880Z","event":"session-end","stage":"fe","sessionId":"d538b63f-f1ce-4014-a48f-7ee0168b1f77","endedBy":"completed","percent":55,"costUsd":1.6043456999999999}
 {"ts":"2026-12-07T15:40:48.889Z","event":"stage-finished","stage":"fe","status":"DONE"}
+{"ts":"2026-12-07T15:40:48.970Z","event":"committed","stage":"fe"}
+{"ts":"2026-12-07T15:40:48.972Z","event":"session-begin","stage":"fe-review","agent":"code-reviewer-fe","iteration":3}
+{"ts":"2026-12-07T15:40:49.260Z","event":"session-start","stage":"fe-review","sessionId":"00c1c0be-93c7-4fd2-91a3-deeb3166ce77"}
+{"ts":"2026-12-07T15:41:56.078Z","event":"stop-blocked","stage":"fe-review","errors":["code-review-fe.md was not updated in this run of the fe-review stage."]}
+{"ts":"2026-12-07T15:44:19.769Z","event":"session-end","stage":"fe-review","sessionId":"00c1c0be-93c7-4fd2-91a3-deeb3166ce77","endedBy":"completed","percent":41,"costUsd":0.9771983}
+{"ts":"2026-12-07T15:44:19.773Z","event":"stage-finished","stage":"fe-review","status":"PASS","findings":{"critical":0,"high":0,"medium":0,"low":2}}
