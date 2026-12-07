@@ -2,60 +2,27 @@
 feature: document-upload
 stage: fe-review
 status: FAIL
-findings: { critical: 0, high: 3, medium: 2, low: 2 }
+findings: { critical: 0, high: 1, medium: 2, low: 3 }
 responsible: fe
 ---
 
-# Frontend code review: document-upload (fix iteration 1)
+# Frontend code review: document-upload (fix iteration 2)
 
 ## Summary
 
-**Verdict: FAIL** (0 critical, 3 high, 2 medium, 2 low), responsible: fe.
+**Verdict: FAIL** (0 critical, 1 high, 2 medium, 3 low), responsible: fe.
 
-The frontend implements every FE task of the plan (T-27..T-39, T-43). The module layout,
-the boundaries (`app → features → shared`, imports only through `@/features/<module>`), the
-typed `yield*` sagas, the upload queue (3 workers, same idempotency key per retry, Retry-After
-cap, 401 stops the batch, sign-out clears the file registry), the cookie-only session, the
-virtualised list with keyset "Load more", and the loading, error and empty states are all sound.
-The debounced and aborted vendor search (`takeLatest` + `delay`) is also correct.
+All seven findings of the iteration-1 review are fixed in commit `1c78180`. I checked each in the code:
 
-The verdict rests on how the document detail page saves. The details, extras and items
-sections and the kind select can send overlapping mutations of one document. The saga's take
-effects and the single shared `editor` state then lose an edit while announcing it as saved,
-or let an older response overwrite a newer one. A save response that arrives after the user
-has opened another document replaces that document's content. No e2e test covers concurrent
-saves.
+- high 1 and high 2: one `actionChannel` (`saveInOrder`, `documents/redux/sagas.ts:229-234`) now sends the details, extras, lines and kind saves one at a time, and the editor state is kept per section (`documents/types.ts:240`).
+- high 3: every save outcome carries its `id` and `section`. The reducer applies an outcome only to the document that is open (`reducer.ts:116,213-235`).
+- medium 1: `refreshFailed` keeps the loaded list and offers "Try again" (`sagas.ts:109-125`, `reducer.ts:159`, the RefreshNote in `DocumentsListBody.tsx`).
+- medium 2: the `filesSelected` prepare callback registers the files, and the serializable-check exception in `store.ts` is removed.
+- low 1 and low 2: the stale comment is gone, and the registry calls go through `yield* call`.
 
-Static analysis (`docker compose run --rm frontend npm run qa`, run by the reviewer, exit 0):
+The gate fails on one item only: an end-to-end test that is new in this iteration is flaky. Its text locator also matches a second status message, so the test fails whenever both messages are on screen at once (finding 1). The code under test behaves correctly: the same test passed in the reviewer's first run.
 
-- Prettier: "All matched files use Prettier code style!": 0 issues.
-- ESLint (`--max-warnings=0`, React, Hooks, jsx-a11y strict, SonarJS, import-x, check-file,
-  typescript-eslint strict type-checked): 0 errors, 0 warnings.
-- TypeScript strict (`tsconfig.json`, `tsconfig.node.json`, `e2e/tsconfig.json`): 0 errors.
-- jscpd: 169 files (scss 35, tsx 72, ts 62), 11 044 lines, 0 clones.
-- No change to `eslint.config.js`, `tsconfig*.json`, `.prettierrc.json`, `.jscpd.json` or the
-  `qa` scripts on this branch (`git diff main...HEAD`). No `eslint-disable`, `@ts-ignore`,
-  `@ts-expect-error`, `jscpd:ignore`, `any`, non-null assertion, `dangerouslySetInnerHTML`, or
-  use of `localStorage`, `sessionStorage`, `document.cookie` or `Authorization` in `frontend/src`.
-  The only casts are `as unknown` (widening, `shared/api/apiFailure.ts:58`) and `as const`.
-- E2E specs: no `test.skip`, `test.fixme`, `test.only`, `test.fail` or `waitForTimeout`.
-
-End-to-end tests (`docker compose -f docker-compose.e2e.yml run --rm --build e2e`, run by the
-reviewer): the first run was interrupted at a context handoff after the 127 chromium-project
-tests had all passed. The `bulk` and `isolated` projects had not run, so the stack was torn down
-(`down -v`) and the suite restarted. Result of the restarted run: **in progress when this
-file was written** (136 tests, 8 workers; every test reported so far passed). This line is
-updated with the final count once the run ends.
-
-## Findings
-
-- [high] frontend/src/features/documents/redux/sagas.ts:207 — details, extras and items saves share one `takeLeading` watcher, while Save is disabled only for the section being saved (`selectors.ts:40-51` `sectionView`, `SectionForm.tsx:52`). Pressing "Save extras" while details are saving runs `startSave('extras')` (`reducer.ts:109-113,166-168`), and the saga drops `extrasSubmitted`. Then the details response (`documentSaved`, `reducer.ts:170-176`) marks section `extras` as succeeded, so "Extras saved." is announced although nothing was sent, and the user's edit is lost silently — wrong take effect / state machine in the reducer and saga (architecture.md: "takeLeading each") — one watcher per section with per-section editor state, or disable every section save and the kind select while any save runs; add an e2e test for overlapping saves.
-- [high] frontend/src/features/documents/redux/sagas.ts:209 — `takeEvery(kindChangeRequested)` runs alongside other kind changes and section saves. Each response replaces `detail.document` whole (`reducer.ts:171`), so a slower, older response overwrites a newer one and shows a stale kind and stale details. `startSave('kind')` (`reducer.ts:169`) also replaces a running details save's `editor` and re-enables its Save button mid-request — wrong take effect: a stale response can overwrite a newer one — serialise mutations of a document (for example an `actionChannel` consumed one at a time, or `takeLatest` with abort for kind) and keep save state per section; add an e2e test.
-- [high] frontend/src/features/documents/redux/reducer.ts:170 — `documentSaved` stores the response in `detail.document` without checking `payload.id === state.detail.id`, and `save` (`sagas.ts:165-171`) is not cancelled when another document opens (`detailOpened` cancels only `loadDetail`). If document A's save answers after the user has opened document B, B's page shows A's data, and a later save sends A's values to B's id (`sagas.ts:166`) — stale response overwrites newer state, risk of wrong data saved — ignore a `documentSaved` whose id is not the open document (or cancel pending saves on `detailOpened`); add an e2e test.
-- [medium] frontend/src/features/documents/redux/sagas.ts:98 — a failed background refresh (`documentsChanged`, for example after uploads finish) puts `listFailed`, which replaces a loaded list with the error state. It does so even when the user has switched the filter meanwhile; only the success path is guarded (`:94`) — loading/error states: a background failure must not discard shown data — on refresh failure keep the list (report the failure without blocking it) and apply the same filter guard.
-- [medium] frontend/src/app/store.ts:27 — `filesSelected` (`features/uploads/redux/actions.ts:14`) carries `File[]` through Redux, with the serializable check turned off for that action. architecture.md (Frontend components, ADR-16) says the component registers the files in `fileRegistry` and dispatches serialisable descriptors — deviation from the architecture contract — register the files before dispatch and send descriptors, or get the architect's approval for the deviation.
-- [low] frontend/src/features/uploads/redux/actions.ts:12 — the comment refers to `FILE_ACTIONS`, which does not exist — clean code: no stale comments — fix or remove the comment.
-- [low] frontend/src/features/uploads/redux/sagas.ts:169 — `registerFiles` (random UUIDs, Map writes; also `:177`) and `forgetFile` (`:120`, `:144`) are called directly in sagas instead of through `call` effects — side effects in sagas should be declarative effects — wrap them in `call`.
+Accepted deviation: architecture.md:345-346 (Data flow) says "takeLeading each / takeEvery(kind)". The code instead serialises all saves of a document through one ordered `actionChannel`. The iteration-1 review asked for this change, and it is safer. The docs stage should record the deviation in implementation.md.
 
 Accepted without a finding, as the architecture allows or the human decided:
 
@@ -63,24 +30,52 @@ Accepted without a finding, as the architecture allows or the human decided:
 - Category labels are in `categories/types.ts`.
 - The list uses the react-aria `Virtualizer` directly.
 - The category picker is a modal searchable select (human answer (b)).
-- The category search filters in memory (no request, so no debounce is needed).
+- Categories are filtered in memory.
 - `useEditableList` and `useFocusKeptAcrossLayouts` hold form and focus state only, no business rules.
+
+Static analysis: the reviewer ran `docker compose run --rm frontend npm run qa` on HEAD `1c78180`. It exited with 0, and no frontend file has changed since.
+
+- Prettier: all matched files use Prettier code style (0 issues).
+- ESLint (`--max-warnings=0`; React, Hooks, jsx-a11y strict, SonarJS, import-x, check-file, typescript-eslint strict type-checked): 0 errors, 0 warnings.
+- TypeScript strict (`tsconfig.json`, `tsconfig.node.json`, `e2e/tsconfig.json`): 0 errors.
+- jscpd: 171 files (scss 35, tsx 72, ts 64), 11 440 lines, 0 clones.
+- Tool configs and suppressions:
+  - `git diff main...HEAD` shows no change to `eslint.config.js`, `tsconfig*.json`, `.prettierrc.json`, `.jscpd.json` or the `qa` scripts.
+  - `frontend/src` has no `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `jscpd:ignore` or `any`, no non-null assertion and no hiding `as` cast.
+  - `localStorage`, `sessionStorage` and `document.cookie` appear only in e2e assertions that check they are not used.
+
+End-to-end tests: the reviewer ran `docker compose -f docker-compose.e2e.yml run --rm --build e2e`, then `down -v`.
+
+- First run: it was killed at a context handoff after 133 of 140 tests, all of which had passed. The three `document-saves.spec.ts` tests were among them.
+- Second run, on a clean stack: **exit 1**. Result: 130 passed, 1 failed, 9 did not run.
+  - The failed test is `document-saves.spec.ts:79` "two sections saved at once are sent in order and both are kept".
+  - Playwright reports a strict-mode violation: `getByText('Details saved.')` resolved to 2 elements, "Details saved." and "More details saved.".
+  - The 9 tests that did not run are in the `bulk` and `isolated` projects, which depend on the chromium project, so the failure blocked them.
+
+## Findings
+
+- [high] frontend/e2e/document-saves.spec.ts:95 — `page.getByText('Details saved.')` is not exact, so it matches by substring and also finds the "More details saved." status. This test makes both saves at once, so both messages can be shown together, and the locator then fails in strict mode. The test is flaky: it passed in the first run and failed in the second, and its failure blocked 9 dependent tests. The same loose locator at `:182` (`toHaveCount(0)`) would also count "More details saved." — a failing and flaky e2e test, so a P0/P1 requirement (T-34/T-35 concurrent saves) is without reliable evidence (AGENTS.md Verification) — use `{ exact: true }` or a role-scoped locator, such as the section's status region, at `:95` and `:182`, then run the whole suite until it passes.
+- [medium] frontend/src/features/documents/redux/reducer.ts:221 — a section's status is not tied to its newest request. With two queued kind changes (invoice, then bill), the first `documentSaved` marks `editor.kind` as succeeded and announces "Kind saved." while bill is still being sent. If the older change fails, `endSave` (`reducer.ts:134-137`) clears `requestedKind`, so the select jumps back to the stored kind until the newer answer arrives — loading/error states must reflect the real state (AGENTS.md advanced rules, frontend) — settle a section's status only on the outcome of its newest change (count pending changes per section, or compare with the latest requested kind).
+- [medium] frontend/src/features/documents/redux/sagas.ts:143 — `loadDetail` (on `detailOpened`, `sagas.ts:263`) is not ordered with the save queue. If the user leaves a document and reopens it while its save is in flight, the GET can read the state from before the save and answer after `documentSaved`. `detailLoaded` (`reducer.ts:184-191`) then overwrites the saved document. The forms (`useDraft`, set up once) start from stale values, so a later save can write old values back — a stale response overwrites newer state (narrow window) — load the detail after the pending changes of that id (for example through the same channel), or ignore a `detailLoaded` older than the `updatedAt` already held.
+- [low] frontend/src/features/uploads/redux/actions.ts:15 — the `filesSelected` prepare callback has side effects: it writes to the registry Map and calls `crypto.randomUUID`. That makes the action creator impure, and architecture.md:606 puts the registration in UploadDropZone — side-effect placement / architecture contract — register the files in the component or the dispatching handler, then dispatch the descriptors.
+- [low] frontend/src/features/documents/redux/sagas.ts:229 — `saveInOrder` is not cancelled or flushed on `sessionEnded`, so changes queued before sign-out are still sent afterwards. They get 401 or 404 and nothing is applied, but the uploads module guarantees that nothing is sent after sign-out — consistent session teardown across modules — restart the channel per session, as the uploads saga does.
+- [low] frontend/src/features/documents/redux/sagas.ts:191 — the name `failureText` hides that the function also dispatches `documentGone` and `documentsChanged` — intention-revealing names (clean code) — split the side effects from the message, or rename the function.
 
 ## Task coverage
 
 | Task | Implemented | Tested |
 |---|---|---|
 | T-27 nginx (upload limit, X-Accel internal location) | yes | yes (`uploads.spec.ts` 10 MB and 413; `document-details.spec.ts` view/download) |
-| T-28 shared UI (drop zone, dialog, toggle, progress, live region, search select) | yes | yes (axe on every state; dialog focus in `documents-isolated.spec.ts`) |
+| T-28 shared UI (drop zone, dialog, toggle, progress, live region, search select) | yes | yes (axe on every state; dialog focus in `documents-isolated.spec.ts`, which did not run in the second run, see Summary) |
 | T-29 uploads module, failure mapping | yes | yes (`bulk-uploads.spec.ts` sign-out and 401; unknown status in `documents.spec.ts`) |
 | T-30 upload queue (concurrency, retry, idempotency key) | yes | yes (`bulk-uploads.spec.ts`, `uploads.spec.ts` retry tests) |
 | T-31 file selection (picker, drop, per-file rejection) | yes | yes (`uploads.spec.ts`, `bulk-uploads.spec.ts`) |
 | T-32 progress panel across pages | yes | yes (`uploads.spec.ts` panel test, `bulk-uploads.spec.ts`) |
-| T-33 Documents list (filter, count, pagination, states) | yes | yes (`documents.spec.ts`) |
-| T-34 details form (kind, amount, currency, date, vendor, category) | yes | partly: single saves tested in `document-details.spec.ts`; concurrent kind/section saves not tested (findings 1–3) |
-| T-35 optional data (extras) | yes | partly: `document-extras.spec.ts`; overlapping saves with other sections not tested |
-| T-36 items and VAT lines | yes | partly: `document-extras.spec.ts`; overlapping saves with other sections not tested |
+| T-33 Documents list (filter, count, pagination, states, refresh failure) | yes | yes (`documents.spec.ts`, including "a failed background reload keeps the list…") |
+| T-34 details form (kind, amount, currency, date, vendor, category) | yes | partly: `document-details.spec.ts` passes. In `document-saves.spec.ts`, "quick kind changes…" and "an answer arriving after another document was opened…" pass, but "two sections saved at once…" is flaky (finding 1) |
+| T-35 optional data (extras) | yes | partly: `document-extras.spec.ts` passes; the overlapping-save test is flaky (finding 1) |
+| T-36 items and VAT lines | yes | yes (`document-extras.spec.ts`; ordering through the shared save channel) |
 | T-37 view, download, delete | yes | yes (`document-details.spec.ts`, `documents-isolated.spec.ts`, `documents.spec.ts`) |
 | T-43 categories and vendors (hierarchy picker, add category, vendor search/add) | yes | yes (`categories.spec.ts`, `document-details.spec.ts` vendor tests) |
-| T-38 e2e suite | yes | yes (all specs; no skipped or loosened assertion found) |
+| T-38 e2e suite | yes | no: the suite does not pass reliably (finding 1) |
 | T-39 quality (`npm run qa`) | yes | yes (exit 0, reviewer run) |

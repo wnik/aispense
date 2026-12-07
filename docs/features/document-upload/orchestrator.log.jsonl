@@ -418,3 +418,12 @@
 {"ts":"2026-12-07T15:24:35.443Z","event":"stop-blocked","stage":"fe","errors":["fe-changes.md was not updated in this run of the fe stage."]}
 {"ts":"2026-12-07T15:25:33.415Z","event":"session-end","stage":"fe","sessionId":"930fce60-9ef7-465d-b13c-9ea482e65f8c","endedBy":"completed","percent":56,"costUsd":1.6832393999999997}
 {"ts":"2026-12-07T15:25:33.419Z","event":"stage-finished","stage":"fe","status":"DONE"}
+{"ts":"2026-12-07T15:25:33.514Z","event":"committed","stage":"fe"}
+{"ts":"2026-12-07T15:25:33.515Z","event":"session-begin","stage":"fe-review","agent":"code-reviewer-fe","iteration":2}
+{"ts":"2026-12-07T15:25:33.799Z","event":"session-start","stage":"fe-review","sessionId":"8e858f50-75c0-4730-af1f-6ceabc7e2550"}
+{"ts":"2026-12-07T15:27:57.619Z","event":"handoff-requested","stage":"fe-review","percent":50,"handoffPath":"docs/features/document-upload/handoffs/HANDOFF-document-upload-code-reviewer-fe-02.md"}
+{"ts":"2026-12-07T15:28:37.701Z","event":"session-end","stage":"fe-review","sessionId":"8e858f50-75c0-4730-af1f-6ceabc7e2550","endedBy":"handoff","percent":54,"costUsd":1.4601779}
+{"ts":"2026-12-07T15:28:37.705Z","event":"session-begin","stage":"fe-review","agent":"code-reviewer-fe","handoffIn":"docs/features/document-upload/handoffs/HANDOFF-document-upload-code-reviewer-fe-02.md","iteration":2}
+{"ts":"2026-12-07T15:28:38.036Z","event":"session-start","stage":"fe-review","sessionId":"d1a4526a-82ca-4a43-9a5c-738906068139"}
+{"ts":"2026-12-07T15:31:28.085Z","event":"session-end","stage":"fe-review","sessionId":"d1a4526a-82ca-4a43-9a5c-738906068139","endedBy":"completed","percent":30,"costUsd":0.6025469}
+{"ts":"2026-12-07T15:31:28.087Z","event":"stage-finished","stage":"fe-review","status":"FAIL","findings":{"critical":0,"high":1,"medium":2,"low":3},"responsible":"fe"}
