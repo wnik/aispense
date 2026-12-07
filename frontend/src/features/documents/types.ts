@@ -208,6 +208,13 @@ export interface LinesInput {
 
 export type EditorSection = 'details' | 'extras' | 'lines' | 'kind';
 
+/** The save state of one separately saved section of the document page. */
+export interface SectionState {
+    status: RequestStatus;
+    fieldErrors: Record<string, string>;
+    error: string | null;
+}
+
 export interface DocumentsState {
     list: {
         status: RequestStatus;
@@ -217,6 +224,8 @@ export interface DocumentsState {
         nextCursor: string | null;
         moreStatus: RequestStatus;
         error: string | null;
+        /** A background reload failed; the loaded entries stay shown. */
+        refreshError: string | null;
     };
     summary: { draftCount: number; capped: boolean } | null;
     detail: {
@@ -224,13 +233,11 @@ export interface DocumentsState {
         status: RequestStatus;
         document: DocumentDto | null;
         error: string | null;
+        /** The kind last chosen while its change is still being saved; shown in the select. */
+        requestedKind: DocumentKind | null;
     };
-    editor: {
-        section: EditorSection | null;
-        status: RequestStatus;
-        fieldErrors: Record<string, string>;
-        error: string | null;
-    };
+    /** One save state per section: saves of different sections never share a status. */
+    editor: Record<EditorSection, SectionState>;
     deletion: {
         isConfirming: boolean;
         status: RequestStatus;

@@ -107,7 +107,7 @@ export default function ExtrasForm({ document }: ExtrasFormProps): ReactElement 
     const errors = view.fieldErrors;
     const { draft, setField } = useDraft(() => draftOf(document));
     const submit = (): void => {
-        dispatch(extrasSubmitted(toInput(draft)));
+        dispatch(extrasSubmitted({ id: document.id, input: toInput(draft) }));
     };
     return (
         <details className={cssClass(styles, 'row')}>

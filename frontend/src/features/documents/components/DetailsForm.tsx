@@ -72,7 +72,7 @@ export default function DetailsForm({ document }: DetailsFormProps): ReactElemen
             view={view}
             saveLabel="Save details"
             savedText="Details saved."
-            onSubmit={() => dispatch(detailsSubmitted(toInput(draft)))}
+            onSubmit={() => dispatch(detailsSubmitted({ id: document.id, input: toInput(draft) }))}
         >
             <div className={cssClass(styles, 'fields')}>
                 <TextField

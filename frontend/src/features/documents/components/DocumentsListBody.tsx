@@ -60,6 +60,17 @@ function MoreControl({
     );
 }
 
+/** A failed background reload: what is shown stays, with a note that it may be out of date. */
+function RefreshNote({
+    error,
+    retry,
+}: {
+    readonly error: string | null;
+    readonly retry: ReactElement;
+}): ReactElement | null {
+    return error === null ? null : <Alert message={error} action={retry} />;
+}
+
 /** The list area by state: loading, error with retry, empty, filtered-empty or the entries. */
 export default function DocumentsListBody({
     list,
@@ -70,19 +81,26 @@ export default function DocumentsListBody({
     if (list.status === 'idle' || list.status === 'loading') {
         return <LoadingStatus message="Loading documents…" />;
     }
+    const retry = (
+        <Button variant="secondary" onPress={onRetry}>
+            Try again
+        </Button>
+    );
     if (list.status === 'failed') {
-        const retry = (
-            <Button variant="secondary" onPress={onRetry}>
-                Try again
-            </Button>
-        );
         return <Alert message={list.error ?? ''} action={retry} />;
     }
+    const refreshNote = <RefreshNote error={list.refreshError} retry={retry} />;
     if (entries.length === 0) {
-        return <EmptyList draftsOnly={list.draftsOnly} />;
+        return (
+            <>
+                {refreshNote}
+                <EmptyList draftsOnly={list.draftsOnly} />
+            </>
+        );
     }
     return (
         <>
+            {refreshNote}
             <DocumentList entries={entries} />
             <LiveRegion message={`${String(entries.length)} documents shown.`} />
             {list.moreStatus === 'failed' && list.error !== null ? (

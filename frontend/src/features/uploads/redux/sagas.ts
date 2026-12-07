@@ -17,7 +17,6 @@ import {
     forgetAllFiles,
     forgetFile,
     registeredFile,
-    registerFiles,
     uploadDocument,
     type UploadRequest,
 } from '@/features/uploads/api';
@@ -117,7 +116,7 @@ function* settleFailure(
         return null;
     }
     if (!isRetryable(failure)) {
-        forgetFile(id);
+        yield* call(forgetFile, id);
         yield* put(uploadRejected({ id, reason: rejectReason(failure) }));
         return null;
     }
@@ -133,7 +132,7 @@ function* settleFailure(
 /** Sends one file, retrying transient failures with the same Idempotency-Key (FR-9, FR-12). */
 function* transferWithRetry(id: string): SagaIterator {
     const item = yield* select(selectUpload, id);
-    const file = registeredFile(id);
+    const file = yield* call(registeredFile, id);
     if (item === undefined || file === undefined) {
         return;
     }
@@ -141,7 +140,7 @@ function* transferWithRetry(id: string): SagaIterator {
         yield* put(uploadStarted({ id, attempt }));
         const result = yield* call(transferOnce, item, file);
         if (result.type === 'done') {
-            forgetFile(id);
+            yield* call(forgetFile, id);
             yield* put(uploadSucceeded(id));
             return;
         }
@@ -166,15 +165,23 @@ function* addFiles(
     queue: Channel<string>,
     { payload }: ReturnType<typeof filesSelected>,
 ): SagaIterator {
-    const items = registerFiles(payload, yield* select(selectBatchKind));
+    const kind = yield* select(selectBatchKind);
+    const items = payload.map((selected): UploadItem => ({
+        ...selected,
+        kind,
+        state: 'waiting',
+        percent: 0,
+        attempt: 0,
+        reason: null,
+    }));
     yield* put(uploadsAdded(items));
     for (const { id } of items) {
-        const file = registeredFile(id);
+        const file = yield* call(registeredFile, id);
         const reason = file === undefined ? 'invalid' : yield* call(checkFile, file);
         if (reason === null) {
             yield* put(queue, id);
         } else {
-            forgetFile(id);
+            yield* call(forgetFile, id);
             yield* put(uploadRejected({ id, reason }));
         }
     }
@@ -210,6 +217,6 @@ export function* uploadsSaga(): SagaIterator {
         yield* take(sessionEnded.type);
         // Nothing is sent after sign-out or under another session (FR-30).
         yield* cancel(session);
-        forgetAllFiles();
+        yield* call(forgetAllFiles);
     }
 }

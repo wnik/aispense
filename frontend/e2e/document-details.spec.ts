@@ -1,12 +1,11 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
     apiCompleteDocument,
     apiCreateVendor,
     apiUpload,
     categoryField,
     chooseCategory,
-    chooseVendor,
     detailsForm,
     DOCUMENTS_API,
     openDocument,
@@ -18,6 +17,7 @@ import {
     selectSearch,
     uniqueName,
 } from './document-helpers';
+import { amountField, fillDetails } from './form-helpers';
 import { expectNoWcagViolations, SESSION_COOKIE, sessionCookie, signIn } from './helpers';
 
 // The document page: completing a draft (amount in the currency's digits, date, vendor,
@@ -26,10 +26,6 @@ import { expectNoWcagViolations, SESSION_COOKIE, sessionCookie, signIn } from '.
 
 const isDetailsPut = (url: URL): boolean => /^\/api\/documents\/[^/]+\/details$/.test(url.pathname);
 const NIP_WEIGHTS = [6, 5, 7, 2, 3, 4, 5, 6, 7];
-
-function amountField(page: Page): Locator {
-    return detailsForm(page).getByRole('textbox', { name: 'Total amount' });
-}
 
 /** A Polish NIP with a valid checksum, different in every call. */
 function validNip(): string {
@@ -47,19 +43,6 @@ function validNip(): string {
 function invalidNip(): string {
     const nip = validNip();
     return `${nip.slice(0, 9)}${String((Number(nip.slice(9)) + 1) % 10)}`;
-}
-
-async function fillDetails(
-    page: Page,
-    amount: string,
-    currency: string,
-    vendor: string,
-): Promise<void> {
-    await amountField(page).fill(amount);
-    await detailsForm(page).getByLabel('Currency').selectOption(currency);
-    await detailsForm(page).getByLabel('Expense date').fill('2026-11-15');
-    await chooseVendor(page, vendor);
-    await chooseCategory(page, 'Paliwo', 'Paliwo — Transport (subcategory)');
 }
 
 async function saveDetails(page: Page): Promise<void> {

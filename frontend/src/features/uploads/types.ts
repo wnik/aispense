@@ -8,6 +8,14 @@ export type UploadState = 'waiting' | 'uploading' | 'done' | 'failed' | 'rejecte
 export type UploadRejectReason =
     'too_large' | 'unsupported_type' | 'invalid' | 'rate_limited_exhausted' | 'retries_exhausted';
 
+/** A selected file, registered in the module's file registry under its id (serialisable). */
+export interface SelectedFile {
+    /** Also the `Idempotency-Key` of every attempt for this file. */
+    id: string;
+    fileName: string;
+    sizeBytes: number;
+}
+
 /** One selected file as Redux sees it; the File itself stays in the module's file registry. */
 export interface UploadItem {
     /** Also the `Idempotency-Key` of every attempt for this file. */

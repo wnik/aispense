@@ -6,14 +6,11 @@ import {
     pngFile,
     uniqueName,
 } from './document-helpers';
+import { extrasForm, openMoreDetails } from './form-helpers';
 import { expectNoWcagViolations, signIn } from './helpers';
 
 // The optional data of a document: number, dates, payment method, place of purchase and buyer
 // ("More details"), and the line items with the VAT breakdown ("Items and VAT").
-
-function extrasForm(page: Page): Locator {
-    return page.getByRole('form', { name: 'More details' });
-}
 
 function linesForm(page: Page): Locator {
     return page.getByRole('form', { name: 'Items and VAT' });
@@ -21,14 +18,6 @@ function linesForm(page: Page): Locator {
 
 function item(page: Page, number: number): Locator {
     return linesForm(page).getByRole('group', { name: `Item ${String(number)}` });
-}
-
-async function openMoreDetails(page: Page): Promise<void> {
-    const summary = page.getByText('More details (optional)');
-    await expect(extrasForm(page)).toBeHidden();
-    await summary.focus();
-    await page.keyboard.press('Enter');
-    await expect(extrasForm(page)).toBeVisible();
 }
 
 async function saveExtras(page: Page): Promise<void> {

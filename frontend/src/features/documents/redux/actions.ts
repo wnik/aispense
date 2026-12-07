@@ -6,6 +6,7 @@ import type {
     DocumentKind,
     DocumentPageDto,
     DocumentSummaryDto,
+    EditorSection,
     ExtrasInput,
     LinesInput,
     SummaryDto,
@@ -18,6 +19,8 @@ type FieldErrors = Record<string, string>;
 export const listRequested = createAction<{ draftsOnly: boolean }>('documents/listRequested');
 export const listLoaded = createAction<DocumentPageDto>('documents/listLoaded');
 export const listFailed = createAction<string>('documents/listFailed');
+/** A background reload failed: the loaded list stays, with a note. */
+export const refreshFailed = createAction<string>('documents/refreshFailed');
 export const moreRequested = createAction('documents/moreRequested');
 export const moreLoaded = createAction<DocumentPageDto>('documents/moreLoaded');
 export const moreFailed = createAction<string>('documents/moreFailed');
@@ -31,14 +34,31 @@ export const detailLoaded = createAction<DocumentDto>('documents/detailLoaded');
 export const detailFailed = createAction<string>('documents/detailFailed');
 export const currenciesLoaded = createAction<CurrencyDto[]>('documents/currenciesLoaded');
 
-// Saving one section of a document
-export const detailsSubmitted = createAction<DetailsInput>('documents/detailsSubmitted');
-export const extrasSubmitted = createAction<ExtrasInput>('documents/extrasSubmitted');
-export const linesSubmitted = createAction<LinesInput>('documents/linesSubmitted');
-export const kindChangeRequested = createAction<DocumentKind>('documents/kindChangeRequested');
-export const documentSaved = createAction<DocumentDto>('documents/documentSaved');
-export const saveRejected = createAction<FieldErrors>('documents/saveRejected');
-export const saveFailed = createAction<string>('documents/saveFailed');
+// Saving one section of a document. Each change names the document it was made on, so a save
+// still running when the user opens another document is sent to, and applied to, its own one.
+
+/** A change to the document `id`. */
+interface Change<Input> {
+    id: string;
+    input: Input;
+}
+
+/** The outcome of saving one section of the document `id`. */
+interface Outcome<Result> {
+    id: string;
+    section: EditorSection;
+    result: Result;
+}
+
+export const detailsSubmitted = createAction<Change<DetailsInput>>('documents/detailsSubmitted');
+export const extrasSubmitted = createAction<Change<ExtrasInput>>('documents/extrasSubmitted');
+export const linesSubmitted = createAction<Change<LinesInput>>('documents/linesSubmitted');
+export const kindChangeRequested = createAction<Change<DocumentKind>>(
+    'documents/kindChangeRequested',
+);
+export const documentSaved = createAction<Outcome<DocumentDto>>('documents/documentSaved');
+export const saveRejected = createAction<Outcome<FieldErrors>>('documents/saveRejected');
+export const saveFailed = createAction<Outcome<string>>('documents/saveFailed');
 
 // Deleting
 export const deleteRequested = createAction('documents/deleteRequested');

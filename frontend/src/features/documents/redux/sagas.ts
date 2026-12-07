@@ -1,5 +1,15 @@
+import { isAnyOf } from '@reduxjs/toolkit';
 import type { SagaIterator } from 'redux-saga';
-import { call, put, select, takeEvery, takeLatest, takeLeading } from 'typed-redux-saga';
+import {
+    actionChannel,
+    call,
+    fork,
+    put,
+    select,
+    take,
+    takeLatest,
+    takeLeading,
+} from 'typed-redux-saga';
 import {
     deleteDocument,
     fetchCurrencies,
@@ -10,7 +20,12 @@ import {
     putDetails,
     putLines,
 } from '@/features/documents/api';
-import type { DocumentDto, DocumentPageDto, SummaryDto } from '@/features/documents/types';
+import type {
+    DocumentDto,
+    DocumentPageDto,
+    EditorSection,
+    SummaryDto,
+} from '@/features/documents/types';
 import { fieldErrorsOf, toApiFailure, type ApiFailure } from '@/shared/api/apiFailure';
 import { callAbortable } from '@/shared/api/callAbortable';
 import { failureMessage } from '@/shared/api/failureMessage';
@@ -34,6 +49,7 @@ import {
     moreFailed,
     moreLoaded,
     moreRequested,
+    refreshFailed,
     saveFailed,
     saveRejected,
     summaryLoaded,
@@ -41,6 +57,7 @@ import {
 import { selectCurrencies, selectDetail, selectList } from './selectors';
 
 const LIST_FAILED = "We couldn't load your documents.";
+const REFRESH_FAILED = "We couldn't update the list; it may be out of date.";
 const DOCUMENT_GONE = 'This document no longer exists. It may have been deleted.';
 const CURRENCY_MISSING = 'Save the total amount and currency first, then add items.';
 const DOCUMENT_CURRENCY_MISSING = 'document_currency_missing';
@@ -78,10 +95,16 @@ function* loadMore(): SagaIterator {
     }
 }
 
+/** Whether the list shown is still the loaded one with this filter. */
+function* isStillShown(draftsOnly: boolean): SagaIterator<boolean> {
+    const current = yield* select(selectList);
+    return current.status === 'succeeded' && current.draftsOnly === draftsOnly;
+}
+
 /**
  * Reloads the first page and the count when the list is shown. The answer is dropped when the
  * user changed the filter meanwhile (that load is its own, newer request), so a stale page never
- * replaces the filtered list.
+ * replaces the filtered list. A failure keeps the shown entries and only adds a note.
  */
 function* refresh(): SagaIterator {
     const { status, draftsOnly } = yield* select(selectList);
@@ -90,13 +113,14 @@ function* refresh(): SagaIterator {
     }
     try {
         const [page, summary] = yield* callAbortable(fetchFirstPage(draftsOnly));
-        const current = yield* select(selectList);
-        if (current.status === 'succeeded' && current.draftsOnly === draftsOnly) {
+        if (yield* call(isStillShown, draftsOnly)) {
             yield* put(listLoaded(page));
         }
         yield* put(summaryLoaded(summary));
     } catch (error) {
-        yield* put(listFailed(`${LIST_FAILED} ${failureMessage(toApiFailure(error))}`));
+        if (yield* call(isStillShown, draftsOnly)) {
+            yield* put(refreshFailed(`${REFRESH_FAILED} ${failureMessage(toApiFailure(error))}`));
+        }
     }
 }
 
@@ -130,48 +154,82 @@ function* loadDetail({ payload: id }: ReturnType<typeof detailOpened>): SagaIter
     }
 }
 
-function* reportSaveFailure(failure: ApiFailure): SagaIterator {
-    if (failure.kind === 'validation') {
-        yield* put(saveRejected(fieldErrorsOf(failure)));
-    } else if (failure.kind === 'notFound') {
-        yield* put(saveFailed(DOCUMENT_GONE));
-        yield* call(documentGone);
-    } else if (failure.reason === DOCUMENT_CURRENCY_MISSING) {
-        yield* put(saveFailed(CURRENCY_MISSING));
-    } else {
-        yield* put(saveFailed(failureMessage(failure)));
-    }
-}
-
-type SavedSection =
+/** A change of one section of a document; each names the document it was made on. */
+type Change =
     | ReturnType<typeof detailsSubmitted>
     | ReturnType<typeof extrasSubmitted>
     | ReturnType<typeof linesSubmitted>
     | ReturnType<typeof kindChangeRequested>;
 
-function sendSection(id: string, action: SavedSection): Promise<DocumentDto> {
-    if (detailsSubmitted.match(action)) {
-        return putDetails(id, action.payload);
+const isChange = isAnyOf(detailsSubmitted, extrasSubmitted, linesSubmitted, kindChangeRequested);
+
+function sectionOf(change: Change): EditorSection {
+    if (detailsSubmitted.match(change)) {
+        return 'details';
     }
-    if (linesSubmitted.match(action)) {
-        return putLines(id, action.payload);
+    if (extrasSubmitted.match(change)) {
+        return 'extras';
+    }
+    return linesSubmitted.match(change) ? 'lines' : 'kind';
+}
+
+function sendChange(change: Change): Promise<DocumentDto> {
+    const { id } = change.payload;
+    if (detailsSubmitted.match(change)) {
+        return putDetails(id, change.payload.input);
+    }
+    if (linesSubmitted.match(change)) {
+        return putLines(id, change.payload.input);
     }
     return patchDocument(
         id,
-        kindChangeRequested.match(action) ? { kind: action.payload } : action.payload,
+        kindChangeRequested.match(change) ? { kind: change.payload.input } : change.payload.input,
     );
 }
 
-function* save(action: SavedSection): SagaIterator {
-    const { id } = yield* select(selectDetail);
-    if (id === null) {
-        return;
+/** The message for a refused save; a document deleted meanwhile also leaves its open page. */
+function* failureText(id: string, failure: ApiFailure): SagaIterator<string> {
+    if (failure.kind === 'notFound') {
+        const open = yield* select(selectDetail);
+        if (open.id === id) {
+            yield* call(documentGone);
+        } else {
+            yield* put(documentsChanged());
+        }
+        return DOCUMENT_GONE;
     }
+    return failure.reason === DOCUMENT_CURRENCY_MISSING
+        ? CURRENCY_MISSING
+        : failureMessage(failure);
+}
+
+function* save(change: Change): SagaIterator {
+    const outcome = { id: change.payload.id, section: sectionOf(change) };
     try {
-        yield* put(documentSaved(yield* call(sendSection, id, action)));
+        const result = yield* call(sendChange, change);
+        yield* put(documentSaved({ ...outcome, result }));
         yield* put(documentsChanged());
     } catch (error) {
-        yield* call(reportSaveFailure, toApiFailure(error));
+        const failure = toApiFailure(error);
+        if (failure.kind === 'validation') {
+            yield* put(saveRejected({ ...outcome, result: fieldErrorsOf(failure) }));
+        } else {
+            yield* put(
+                saveFailed({ ...outcome, result: yield* call(failureText, outcome.id, failure) }),
+            );
+        }
+    }
+}
+
+/**
+ * Every change of a document, one at a time in the order the user made them: an answer can
+ * never be overtaken by the answer to an older change, so the last change made is the one shown
+ * and stored. Changes of different sections do not wait for the user, only for each other.
+ */
+function* saveInOrder(): SagaIterator {
+    const changes = yield* actionChannel(isChange);
+    for (;;) {
+        yield* call(save, yield* take(changes));
     }
 }
 
@@ -203,9 +261,7 @@ export function* documentsSaga(): SagaIterator {
     // takeLatest: a burst of changes (finished uploads, saves) ends in one reload.
     yield* takeLatest(documentsChanged.type, refresh);
     yield* takeLatest(detailOpened.type, loadDetail);
-    // takeLeading: a second submit while saving sends no second request.
-    yield* takeLeading([detailsSubmitted.type, extrasSubmitted.type, linesSubmitted.type], save);
-    // takeEvery: each kind choice is its own change.
-    yield* takeEvery(kindChangeRequested.type, save);
+    // actionChannel: the changes of every section and the kind, sent one at a time in order.
+    yield* fork(saveInOrder);
     yield* takeLeading(deleteConfirmed.type, remove);
 }

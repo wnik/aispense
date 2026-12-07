@@ -1,9 +1,11 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type {
     DocumentDto,
+    DocumentKind,
     DocumentsRootState,
     DocumentsState,
     DocumentSummaryDto,
+    EditorSection,
 } from '@/features/documents/types';
 import { formatMinorUnits, fractionDigits, toMinorUnits } from '@/shared/lib/decimal';
 
@@ -27,6 +29,10 @@ export const selectDetail = (state: DocumentsRootState): DocumentsState['detail'
 export const selectEditor = (state: DocumentsRootState): DocumentsState['editor'] =>
     state.documents.editor;
 
+/** The kind chosen while its change is still being saved, else null. */
+export const selectRequestedKind = (state: DocumentsRootState): DocumentKind | null =>
+    state.documents.detail.requestedKind;
+
 /** The save state of one section of the document page (other sections' saves do not count). */
 export interface SectionView {
     isSaving: boolean;
@@ -35,18 +41,13 @@ export interface SectionView {
     error: string | null;
 }
 
-const NO_ERRORS: Record<string, string> = {};
-
-export function sectionView(
-    editor: DocumentsState['editor'],
-    section: NonNullable<DocumentsState['editor']['section']>,
-): SectionView {
-    const isMine = editor.section === section;
+export function sectionView(editor: DocumentsState['editor'], section: EditorSection): SectionView {
+    const { status, fieldErrors, error } = editor[section];
     return {
-        isSaving: isMine && editor.status === 'loading',
-        isSaved: isMine && editor.status === 'succeeded',
-        fieldErrors: isMine ? editor.fieldErrors : NO_ERRORS,
-        error: isMine ? editor.error : null,
+        isSaving: status === 'loading',
+        isSaved: status === 'succeeded',
+        fieldErrors,
+        error,
     };
 }
 

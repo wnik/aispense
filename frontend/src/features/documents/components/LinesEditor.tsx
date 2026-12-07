@@ -45,7 +45,8 @@ export default function LinesEditor({ document }: LinesEditorProps): ReactElemen
     const vatLines = useEditableList(document.vatLines);
     const category = document.category === null ? 'none yet' : categoryRefLabel(document.category);
     const submit = (): void => {
-        dispatch(linesSubmitted({ items: items.values(), vatLines: vatLines.values() }));
+        const input = { items: items.values(), vatLines: vatLines.values() };
+        dispatch(linesSubmitted({ id: document.id, input }));
     };
     return (
         <SectionForm

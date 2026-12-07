@@ -33,7 +33,10 @@ export default function SectionForm({
     const formRef = useFocusFirstInvalid<HTMLFormElement>(view.fieldErrors);
     const submit = (event: SubmitEvent<HTMLFormElement>): void => {
         event.preventDefault();
-        onSubmit();
+        // Saves are queued in order; a section already being saved is not sent twice.
+        if (!view.isSaving) {
+            onSubmit();
+        }
     };
     return (
         <form

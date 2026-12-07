@@ -4,7 +4,7 @@ import {
     MAX_FILE_BYTES,
     PROGRESS_STEP_PERCENT,
     UPLOAD_TIMEOUT_MS,
-    type UploadItem,
+    type SelectedFile,
     type UploadRejectReason,
 } from './types';
 
@@ -15,21 +15,12 @@ import {
  */
 const fileRegistry = new Map<string, File>();
 
-/** Keeps the files and describes each as a waiting upload with a fresh idempotency key. */
-export function registerFiles(files: readonly File[], kind: DocumentKind): UploadItem[] {
+/** Keeps the files and describes each with a fresh idempotency key. */
+export function registerFiles(files: readonly File[]): SelectedFile[] {
     return files.map((file) => {
         const id = crypto.randomUUID();
         fileRegistry.set(id, file);
-        return {
-            id,
-            fileName: file.name,
-            sizeBytes: file.size,
-            kind,
-            state: 'waiting',
-            percent: 0,
-            attempt: 0,
-            reason: null,
-        };
+        return { id, fileName: file.name, sizeBytes: file.size };
     });
 }
 

@@ -1,7 +1,11 @@
 import type { ReactElement } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { kindChangeRequested } from '@/features/documents/redux/actions';
-import { sectionView, selectEditor } from '@/features/documents/redux/selectors';
+import {
+    sectionView,
+    selectEditor,
+    selectRequestedKind,
+} from '@/features/documents/redux/selectors';
 import {
     documentFileUrl as fileUrl,
     isDocumentKind,
@@ -22,6 +26,8 @@ interface DocumentHeaderProps {
 export default function DocumentHeader({ document }: DocumentHeaderProps): ReactElement {
     const dispatch = useDispatch();
     const view = sectionView(useSelector(selectEditor), 'kind');
+    // While a chosen kind is being saved the select shows it, not the stored one.
+    const shownKind = useSelector(selectRequestedKind) ?? document.kind;
     return (
         <div className={cssClass(styles, 'form')}>
             <div className={cssClass(styles, 'header')}>
@@ -47,10 +53,10 @@ export default function DocumentHeader({ document }: DocumentHeaderProps): React
             </div>
             <SelectField
                 label="Kind"
-                value={document.kind}
+                value={shownKind}
                 onChange={(value) => {
-                    if (isDocumentKind(value) && value !== document.kind) {
-                        dispatch(kindChangeRequested(value));
+                    if (isDocumentKind(value) && value !== shownKind) {
+                        dispatch(kindChangeRequested({ id: document.id, input: value }));
                     }
                 }}
                 options={KIND_OPTIONS}

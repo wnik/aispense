@@ -208,6 +208,30 @@ test('a failed list shows an error with "Try again"', async ({ page }) => {
     await expect(documentList(page)).toBeVisible();
 });
 
+test('a failed background reload keeps the list and offers "Try again"', async ({ page }) => {
+    const shown = pngFile();
+    await apiUpload(page, shown);
+    await openDocuments(page);
+    await revealEntry(page, shown.name);
+
+    // Only the list reload fails; the upload (POST to the same path) goes through.
+    await page.route(LIST_ROUTE, (route) =>
+        route.request().method() === 'GET' ? route.abort('connectionfailed') : route.fallback(),
+    );
+    const dropped = pngFile();
+    await dropFiles(page, [dropped]);
+    const note = page.getByRole('alert').filter({ hasText: "We couldn't update the list" });
+    await expect(note).toBeVisible({ timeout: 20_000 });
+    await expect(entryLink(page, shown.name)).toBeAttached();
+    await expectNoWcagViolations(page);
+
+    await page.unroute(LIST_ROUTE);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(documentList(page)).toBeVisible();
+    await revealEntry(page, dropped.name);
+    await expect(note).toHaveCount(0);
+});
+
 test('switching the filter cancels the list request still running', async ({ page }) => {
     await page.route(LIST_ROUTE, async (route) => {
         await new Promise((resolve) => setTimeout(resolve, 1500));

@@ -4,6 +4,8 @@ import type {
     DocumentPageDto,
     DocumentsState,
     DocumentSummaryDto,
+    EditorSection,
+    SectionState,
 } from '@/features/documents/types';
 import { sessionEnded } from '@/features/users';
 import {
@@ -27,16 +29,19 @@ import {
     moreFailed,
     moreLoaded,
     moreRequested,
+    refreshFailed,
     saveFailed,
     saveRejected,
     summaryLoaded,
 } from './actions';
 
+const idleSection: SectionState = { status: 'idle', fieldErrors: {}, error: null };
+
 const idleEditor: DocumentsState['editor'] = {
-    section: null,
-    status: 'idle',
-    fieldErrors: {},
-    error: null,
+    details: idleSection,
+    extras: idleSection,
+    lines: idleSection,
+    kind: idleSection,
 };
 
 const idleDeletion: DocumentsState['deletion'] = {
@@ -56,9 +61,10 @@ const initialState: DocumentsState = {
         nextCursor: null,
         moreStatus: 'idle',
         error: null,
+        refreshError: null,
     },
     summary: null,
-    detail: { id: null, status: 'idle', document: null, error: null },
+    detail: { id: null, status: 'idle', document: null, error: null, requestedKind: null },
     editor: idleEditor,
     deletion: idleDeletion,
     currencies: [],
@@ -106,10 +112,29 @@ function toSummary(document: DocumentDto): DocumentSummaryDto {
     };
 }
 
-function startSave(section: DocumentsState['editor']['section']) {
-    return (state: DocumentsState): void => {
-        state.editor = { ...idleEditor, section, status: 'loading' };
+/** Whether an answer about document `id` concerns the document page shown now. */
+function isOpen(state: DocumentsState, id: string): boolean {
+    return state.detail.id === id;
+}
+
+function startSave(section: EditorSection) {
+    return (state: DocumentsState, { payload }: { payload: { id: string } }): void => {
+        if (isOpen(state, payload.id)) {
+            state.editor[section] = { ...idleSection, status: 'loading' };
+        }
     };
+}
+
+/** A save of the open document was refused: the section shows why; a chosen kind is dropped. */
+function endSave(
+    state: DocumentsState,
+    section: EditorSection,
+    failure: Partial<SectionState>,
+): void {
+    state.editor[section] = { ...idleSection, status: 'failed', ...failure };
+    if (section === 'kind') {
+        state.detail.requestedKind = null;
+    }
 }
 
 type Builder = ActionReducerMapBuilder<DocumentsState>;
@@ -125,11 +150,14 @@ function addListCases(builder: Builder): void {
         })
         .addCase(listLoaded, (state, { payload }) => {
             const emptied = { ...state.list, status: 'succeeded' as const, ids: [], byId: {} };
-            state.list = { ...withPage(emptied, payload), error: null };
+            state.list = { ...withPage(emptied, payload), error: null, refreshError: null };
         })
         .addCase(listFailed, (state, { payload }) => {
             state.list.status = 'failed';
             state.list.error = payload;
+        })
+        .addCase(refreshFailed, (state, { payload }) => {
+            state.list.refreshError = payload;
         })
         .addCase(moreRequested, (state) => {
             state.list.moreStatus = 'loading';
@@ -149,12 +177,17 @@ function addListCases(builder: Builder): void {
 function addDetailCases(builder: Builder): void {
     builder
         .addCase(detailOpened, (state, { payload }) => {
-            state.detail = { id: payload, status: 'loading', document: null, error: null };
+            state.detail = { ...initialState.detail, id: payload, status: 'loading' };
             state.editor = idleEditor;
             state.deletion = idleDeletion;
         })
         .addCase(detailLoaded, (state, { payload }) => {
-            state.detail = { id: payload.id, status: 'succeeded', document: payload, error: null };
+            state.detail = {
+                ...initialState.detail,
+                id: payload.id,
+                status: 'succeeded',
+                document: payload,
+            };
         })
         .addCase(detailFailed, (state, { payload }) => {
             state.detail.status = 'failed';
@@ -166,19 +199,39 @@ function addDetailCases(builder: Builder): void {
         .addCase(detailsSubmitted, startSave('details'))
         .addCase(extrasSubmitted, startSave('extras'))
         .addCase(linesSubmitted, startSave('lines'))
-        .addCase(kindChangeRequested, startSave('kind'))
-        .addCase(documentSaved, (state, { payload }) => {
-            state.detail.document = payload;
-            state.editor = { ...state.editor, status: 'succeeded' };
-            if (payload.id in state.list.byId) {
-                state.list.byId[payload.id] = toSummary(payload);
+        .addCase(kindChangeRequested, (state, action) => {
+            startSave('kind')(state, action);
+            if (isOpen(state, action.payload.id)) {
+                state.detail.requestedKind = action.payload.input;
+            }
+        });
+}
+
+/** Answers to saves; one about a document no longer open only updates its list entry. */
+function addSaveOutcomeCases(builder: Builder): void {
+    builder
+        .addCase(documentSaved, (state, { payload: { id, section, result } }) => {
+            if (id in state.list.byId) {
+                state.list.byId[id] = toSummary(result);
+            }
+            if (!isOpen(state, id)) {
+                return;
+            }
+            state.detail.document = result;
+            state.editor[section] = { ...idleSection, status: 'succeeded' };
+            if (result.kind === state.detail.requestedKind) {
+                state.detail.requestedKind = null;
             }
         })
-        .addCase(saveRejected, (state, { payload }) => {
-            state.editor = { ...state.editor, status: 'failed', fieldErrors: payload };
+        .addCase(saveRejected, (state, { payload: { id, section, result } }) => {
+            if (isOpen(state, id)) {
+                endSave(state, section, { fieldErrors: result });
+            }
         })
-        .addCase(saveFailed, (state, { payload }) => {
-            state.editor = { ...state.editor, status: 'failed', error: payload };
+        .addCase(saveFailed, (state, { payload: { id, section, result } }) => {
+            if (isOpen(state, id)) {
+                endSave(state, section, { error: result });
+            }
         });
 }
 
@@ -194,6 +247,10 @@ function addDeletionCases(builder: Builder): void {
             state.deletion = { ...state.deletion, status: 'loading', error: null };
         })
         .addCase(deleted, (state, { payload }) => {
+            state.list = without(state.list, payload.id);
+            if (!isOpen(state, payload.id)) {
+                return;
+            }
             state.deletion = {
                 ...idleDeletion,
                 status: 'succeeded',
@@ -201,7 +258,6 @@ function addDeletionCases(builder: Builder): void {
                 deletedName: payload.fileName,
             };
             state.detail = initialState.detail;
-            state.list = without(state.list, payload.id);
         })
         .addCase(deleteFailed, (state, { payload }) => {
             state.deletion = { ...state.deletion, status: 'failed', error: payload };
@@ -211,6 +267,7 @@ function addDeletionCases(builder: Builder): void {
 const documentsReducer = createReducer<DocumentsState>(initialState, (builder) => {
     addListCases(builder);
     addDetailCases(builder);
+    addSaveOutcomeCases(builder);
     addDeletionCases(builder);
     builder.addCase(sessionEnded, () => initialState);
 });
