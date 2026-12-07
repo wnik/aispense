@@ -22,7 +22,9 @@ use Symfony\Component\Uid\Uuid;
 /**
  * Reads complete documents only. A category scope is resolved by one query on categories (the
  * category and its subcategories, both levels visible to the owner); the sums then filter by
- * `category_id IN (...)`, served by idx_documents_category_owner_status.
+ * `category_id IN (...)`, served by idx_documents_category_owner_status. The page without a
+ * category and the item sums walk the owner's complete documents on idx_documents_owner_status_id.
+ * Index hints keep these plans, which the architecture names, independent of table statistics.
  */
 final readonly class DbalExpenseQuery implements ExpenseQuery
 {
@@ -30,21 +32,23 @@ final readonly class DbalExpenseQuery implements ExpenseQuery
 
     private const string PAGE_SQL = 'SELECT d.id, d.expense_date, d.amount_minor, d.currency,'
         .' c.id AS category_id, c.name AS category_name, p.id AS parent_id, p.name AS parent_name,'
-        .' v.id AS vendor_id, v.name AS vendor_name FROM documents d'
+        .' v.id AS vendor_id, v.name AS vendor_name FROM documents d%s'
         .' JOIN categories c ON c.id = d.category_id LEFT JOIN categories p ON p.id = c.parent_id'
         .' JOIN vendors v ON v.id = d.vendor_id WHERE'.self::COMPLETE;
 
-    private const string DOCUMENT_TOTALS_SQL = 'SELECT d.currency, SUM(d.amount_minor) AS total FROM documents d'
+    private const string BY_CATEGORY = ' FORCE INDEX (idx_documents_category_owner_status)';
+
+    private const string DOCUMENT_TOTALS_SQL = 'SELECT d.currency, SUM(d.amount_minor) AS total FROM documents d'.self::BY_CATEGORY
         .' WHERE'.self::COMPLETE.' AND d.category_id IN (:scope) GROUP BY d.currency ORDER BY d.currency';
 
     private const string ITEM_TOTALS_SQL = 'SELECT d.currency, SUM(i.line_total_minor) AS total'
-        .' FROM document_items i JOIN documents d ON d.id = i.document_id'
+        .' FROM documents d FORCE INDEX (idx_documents_owner_status_id) JOIN document_items i ON i.document_id = d.id'
         .' WHERE'.self::COMPLETE.' AND COALESCE(i.category_id, d.category_id) IN (:scope)'
         .' GROUP BY d.currency ORDER BY d.currency';
 
     private const string REMAINDER_TOTALS_SQL = 'SELECT d.currency, SUM(GREATEST(0, d.amount_minor - COALESCE('
         .'(SELECT SUM(i.line_total_minor) FROM document_items i WHERE i.document_id = d.id), 0))) AS total'
-        .' FROM documents d WHERE'.self::COMPLETE.' AND d.category_id IN (:scope) GROUP BY d.currency ORDER BY d.currency';
+        .' FROM documents d'.self::BY_CATEGORY.' WHERE'.self::COMPLETE.' AND d.category_id IN (:scope) GROUP BY d.currency ORDER BY d.currency';
 
     public function __construct(private Connection $connection)
     {
@@ -53,7 +57,7 @@ final readonly class DbalExpenseQuery implements ExpenseQuery
     public function page(int $ownerId, ?string $categoryId, ?string $afterDocumentId, int $limit): ExpensePage
     {
         $limit = max(1, min(self::MAX_PAGE_SIZE, $limit));
-        $sql = self::PAGE_SQL;
+        $sql = \sprintf(self::PAGE_SQL, null === $categoryId ? ' FORCE INDEX (idx_documents_owner_status_id)' : self::BY_CATEGORY);
         $parameters = ['owner' => $ownerId];
         $types = ['owner' => ParameterType::INTEGER];
         if (null !== $categoryId) {

@@ -10,6 +10,8 @@ use FilesystemIterator;
 use InvalidArgumentException;
 use RuntimeException;
 use SplFileInfo;
+use Symfony\Component\Filesystem\Exception\IOException;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Files in the shared documents folder (the same host folder for every replica). A file is
@@ -21,6 +23,9 @@ final readonly class LocalFileStorage implements FileStorage
     private const string KEY_PATTERN = '#^\d{4}/\d{2}/[0-9a-f-]{36}\.(jpg|png|pdf)$#D';
     private const string PART_SUFFIX = '.part';
     private const string SWEEP_POSITION = '.sweep-position';
+    /** Writable by the PHP user only, readable by nginx, which serves the files (X-Accel-Redirect). */
+    private const int FOLDER_MODE = 0o755;
+    private const int FILE_MODE = 0o644;
 
     public function __construct(private string $documentsDir)
     {
@@ -37,6 +42,7 @@ final readonly class LocalFileStorage implements FileStorage
         }
         try {
             $this->copy($content, $target);
+            $this->setMode($partPath, self::FILE_MODE);
             if (!rename($partPath, $path)) {
                 throw new RuntimeException('The document file cannot be stored.');
             }
@@ -149,10 +155,29 @@ final readonly class LocalFileStorage implements FileStorage
         }
     }
 
+    /**
+     * Creates the folder and any missing parents with an explicit mode, so the process umask
+     * cannot narrow it and nginx (another user, read-only mount) can reach the files. Concurrent
+     * uploads may create the same folder at once: a folder another request created is fine.
+     */
     private function createFolder(string $directory): void
     {
-        if (!is_dir($directory) && !mkdir($directory, 0o770, true) && !is_dir($directory)) {
-            throw new RuntimeException('The document folder cannot be created.');
+        if (is_dir($directory)) {
+            return;
+        }
+        $this->createFolder(\dirname($directory));
+        try {
+            (new Filesystem())->mkdir($directory, self::FOLDER_MODE);
+        } catch (IOException $failure) {
+            throw new RuntimeException('The document folder cannot be created.', 0, $failure);
+        }
+        $this->setMode($directory, self::FOLDER_MODE);
+    }
+
+    private function setMode(string $path, int $mode): void
+    {
+        if (!chmod($path, $mode)) {
+            throw new RuntimeException('The document file mode cannot be set.');
         }
     }
 

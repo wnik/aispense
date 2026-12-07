@@ -7,6 +7,7 @@ namespace App\Tests\Integration\Document;
 use App\Document\Contract\CurrencyTotal;
 use App\Document\Contract\ExpenseQuery;
 use App\Document\Contract\ExpenseView;
+use App\Tests\Integration\Support\QueryLog;
 use App\Tests\Integration\Support\SampleFiles;
 
 /**
@@ -96,6 +97,60 @@ final class ExpenseQueryTest extends DocumentTestCase
         self::assertSame([], $this->expenses->page($this->annaId, $unknown, null, 10)->items);
         self::assertSame([], $this->expenses->documentTotals($this->annaId, $unknown));
         self::assertSame([], $this->expenses->itemTotals($this->annaId, $unknown));
+    }
+
+    /**
+     * NFR-32, NFR-33: the page and the category sums run the same number of queries as the data
+     * grows, each served by the index the architecture names and none by a full scan.
+     */
+    public function testThePageAndTheCategorySumsRunAConstantNumberOfIndexedQueries(): void
+    {
+        $transport = $this->categoryId('transport');
+        $few = $this->expenseQueries($transport);
+        $this->expense('20.00', 'transport', [['5.00', null]]);
+        $this->expense('30.00', 'fuel', [['10.00', $this->categoryId('parking', 'transport')]]);
+
+        $queries = $this->expenseQueries($transport);
+
+        self::assertCount(\count($few), $queries);
+        self::assertSame(['page' => 1, 'page in a category' => 2, 'documentTotals' => 2, 'itemTotals' => 2, 'remainderTotals' => 2], array_map(\count(...), $queries));
+        $byDocument = ['d' => 'idx_documents_owner_status_id'];
+        $byCategory = ['d' => 'idx_documents_category_owner_status'];
+        $items = ['i' => 'uniq_document_items_document_position'];
+        $expected = ['page' => $byDocument, 'page in a category' => $byCategory, 'documentTotals' => $byCategory, 'itemTotals' => $byDocument + $items, 'remainderTotals' => $byCategory + $items];
+        foreach ($expected as $method => $indexes) {
+            $statements = $queries[$method] ?? [];
+            $main = end($statements);
+            self::assertIsArray($main);
+            self::assertSame($indexes, array_intersect_key($this->explain($main), $indexes), $method);
+            foreach ($statements as $statement) {
+                $this->assertNoFullScan($statement);
+            }
+        }
+    }
+
+    /**
+     * The statements each ExpenseQuery method sends for the owner (the category scope, then the read).
+     *
+     * @return array<string, list<array{sql: string, params: array<int|string, mixed>}>>
+     */
+    private function expenseQueries(string $categoryId): array
+    {
+        $calls = [
+            'page' => fn (): mixed => $this->expenses->page($this->annaId, null, null, 10),
+            'page in a category' => fn (): mixed => $this->expenses->page($this->annaId, $categoryId, null, 10),
+            'documentTotals' => fn (): mixed => $this->expenses->documentTotals($this->annaId, $categoryId),
+            'itemTotals' => fn (): mixed => $this->expenses->itemTotals($this->annaId, $categoryId),
+            'remainderTotals' => fn (): mixed => $this->expenses->remainderTotals($this->annaId, $categoryId),
+        ];
+        $queries = [];
+        foreach ($calls as $method => $call) {
+            QueryLog::reset();
+            $call();
+            $queries[$method] = QueryLog::statements();
+        }
+
+        return $queries;
     }
 
     /**

@@ -31,4 +31,12 @@ final class RecordingLogger extends AbstractLogger
     {
         return array_values(array_filter($this->records, static fn (array $record): bool => $level === $record['level']));
     }
+
+    /**
+     * @return list<array{level: string, message: string, context: array<mixed>}>
+     */
+    public function all(): array
+    {
+        return $this->records;
+    }
 }

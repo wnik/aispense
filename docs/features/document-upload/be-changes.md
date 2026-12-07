@@ -8,6 +8,35 @@ status: DONE
 
 ## Summary
 
+### Fix iteration 4 (verify FAIL)
+
+This iteration fixes all ten items of the "BE fix list" in `verification.md`:
+
+1. **[critical] Production download was 403.** `LocalFileStorage` created folders with mode `0770` and left files to the process umask. nginx is a different user with a read-only mount, so it could not read them. Folders are now `0755` and files `0644`, set explicitly with `chmod` so the umask cannot narrow them. Folder creation is race-safe: when concurrent uploads create the same month folder, the folder another request created is accepted. It uses `symfony/filesystem`'s `mkdir`, now back in `require` because production code uses it (iteration 1 had removed it while only tests used it). New test: `UploadDocumentTest::testStoredFilesAndTheirFoldersAreReadableByTheWebServer`. The production smoke test now passes, including the byte-for-byte download through nginx.
+2. **NFR-33.** `DbalExpenseQuery` uses the index hints named by the architecture. The new `ExpenseQueryTest::testThePageAndTheCategorySumsRunAConstantNumberOfIndexedQueries` covers `page`, `documentTotals`, `itemTotals` and `remainderTotals`. For each method it asserts the same query count with little and with more data, and `EXPLAIN` shows the named index for each alias and no full scan.
+3. **NFR-30, 5. NFR-27 / NFR-28.** New `ScaleTest::testEveryQueryPathUsesItsIndexAndStaysWithinTheLatencyBudgets`, which can be re-run. Through the API it creates 3 owners with 700 documents each (half completed), 20 vendors each (half with a NIP), an own category, and the 10 newest documents of each owner with 200 items and a VAT line each (2141 documents and 6000 items in all). It then runs `EXPLAIN` on every SELECT, UPDATE and DELETE of each query path and asserts no full scan and the named index:
+   - list: `idx_documents_owner_id`
+   - drafts and summary: `idx_documents_owner_status_id`
+   - detail and lines: `uniq_document_items_document_position`, `uniq_document_vat_lines_document_position`
+   - idempotency replay: `uniq_documents_owner_idempotency`
+   - vendor by tax id: `uniq_vendors_owner_tax_id`
+   - vendor search: `idx_vendors_owner_name_key`
+   - categories: `uniq_categories_owner_scope_name`
+
+   It measures 40 runs per endpoint and asserts p95 ≤ 200 ms for reads and ≤ 300 ms for writes. The report goes to `SCALE_REPORT`, by default `backend/var/scale-report.txt`; see Tests. `DbalCategoryList` now forces `uniq_categories_owner_scope_name`. On a small table MySQL chose a full scan, while the architecture names this index (`ref_or_null`).
+4. **NFR-32.** New `DocumentLinesTest::testWritingAndReadingLinesRunsTheSameQueriesForFiveAndOneHundredItems`. `PUT …/lines` and `GET /api/documents/{id}` run the same number of queries with 5 and with 100 items, and the SELECTs on `document_items` and `document_vat_lines` are read by `document_id` through their `(document_id, position)` index. `ScaleTest` checks the DELETE plans on many documents.
+6. **FR-12 / NFR-17 / FR-36.** New `ConcurrentWritesTest` with real concurrent clients: each runs in its own PHP process with its own MySQL connection (`Support/ClientProcess`, `ClientScript`). A second MySQL session (`Support/DatabaseLock`) holds both clients at the insert, so the race happens every run, in a known order.
+   - Two uploads with the same key give one document (201 and a 200 replay) and one stored file.
+   - Two creations of the same NIP give one vendor (201 and 200).
+7. **NFR-16.**
+   - In the concurrent upload test, the losing insert hits a real duplicate-key violation after its file was stored, and its file is removed.
+   - `ConcurrentWritesTest::testAFailedLinesWriteLeavesThePreviousLines` kills the connection of a `PUT …/lines` in the middle of its transaction, after the items were deleted. The client gets a structured 500, and the earlier items and VAT lines are unchanged.
+8. **NFR-10.** New `ReadsChangeNothingTest::testEveryReadLeavesTheDataUnchanged`. It covers detail, file, summary, list, list of drafts, categories, vendors, vendor search and currencies. Every statement is a SELECT (or the rate limiter's `cache_items`), and detail, list, summary, categories and vendors return identical JSON before and after.
+9. **NFR-11.** `UploadSafetyTest::testTheLogsHoldIdsButNoPersonalData` now also covers the idempotent replay, the 409 conflict, PATCH (document number, place, buyer), vendor and category creation, the 422 details, lines, delete and the 404 delete. It asserts that every event name and the ids appear in the logs. It also asserts that none of the entered data appears in any info-or-higher record: vendor name, NIPs, buyer, address, postal code, city, document number, amount (as a decimal and in minor units), category name, item description, idempotency key and password. The e-mail must be absent from the application's own events and from warning-or-higher records. The one exception is Symfony Security's "Authenticator successful!" info record, which contains the e-mail. Production writes only `error` and above to stderr (Symfony's default `Logger`), so that record is never written. The test follows the existing `Identity/SessionLoggingTest`.
+10. **T-23 line corrected.** Task coverage now lists what each test really asserts.
+
+Also: the full suite ran out of PHP memory (128 MB), because PHPUnit keeps finished test objects and each one held its client's request history. `ScaleTest` alone sends thousands of requests. `ApiTestCase::tearDown()` now restarts the client and resets the static `QueryLog`. Peak memory is 100.5 MB.
+
 ### Fix iteration 1 (be-review FAIL)
 
 This iteration fixes every high finding of `code-review-be.md`, its medium finding and three of its five low findings:
@@ -79,7 +108,7 @@ Another user's document, vendor or category gets the same 404 as an unknown id. 
 - New runtime dependencies (`require`):
   - `symfony/uid` for UUID v7 ids
   - `symfony/rate-limiter` for per-user and per-IP limits
-  - (`symfony/filesystem`, added at first, was removed in fix iteration 1. The storage adapter uses native functions. The content type comes from magic bytes, not from `fileinfo`.)
+  - `symfony/filesystem`: added at first, removed in fix iteration 1, and added back in fix iteration 4 for race-safe folder creation in `LocalFileStorage`. The content type comes from magic bytes, not from `fileinfo`.
 - Rate limiters (`framework.yaml`, stored in pool `cache.rate_limiter` on Doctrine DBAL):
   - `document_upload_user`: token bucket 200, 120/min
   - `document_upload_ip`: token bucket 1000, 600/min
@@ -94,10 +123,30 @@ Another user's document, vendor or category gets the same 404 as an unknown id. 
 ### Things to know
 
 - **Dev database side effect:** while checking migrations, a first `doctrine:migrations:migrate prev` ran when the dev DB had only `Version20261205143302` applied. It rolled that migration back and dropped the dev `users` table, which `migrate latest` re-created empty. Dev users have to be re-created with `app:users:create`. The test database is not affected.
-- The `smoke/prod-smoke.sh` additions were **not run**. The download checks need the frontend nginx `internal` location `/_documents/` (T-27, FE stage), so they can only pass after the FE stage.
+- The `smoke/prod-smoke.sh` additions were first run in fix iteration 4, and every check passed (see Tests).
 - Throwaway check scripts remain in the git-ignored `backend/var/`: `nullsafe.php`, `migration-data-check.php`, `post-max-size-check.php`, `post-max-size-kernel.php`, `timing-check.php`. They are not part of the code.
 
 ## Changed files
+
+Fix iteration 4:
+
+- `backend/src/Document/Infrastructure/Storage/LocalFileStorage.php`: folders `0755` and files `0644` set explicitly, so nginx can serve them (fix 1). Race-safe recursive folder creation with Symfony Filesystem.
+- `backend/composer.json`, `backend/composer.lock`: `symfony/filesystem ^7.3` added back to `require` with `composer require`, because production code now uses it. Side effect: `symfony/polyfill-mbstring` 1.43.3 → 1.44.1.
+- `backend/src/Document/Infrastructure/Contract/DbalExpenseQuery.php`: `FORCE INDEX` on the architecture's named indexes for the page and the category sums (NFR-33).
+- `backend/src/Document/Infrastructure/Persistence/Doctrine/DbalCategoryList.php`: `FORCE INDEX (uniq_categories_owner_scope_name)`, the plan the architecture names (NFR-30).
+- `backend/tests/Integration/ApiTestCase.php`: `tearDown()` restarts the client and resets `QueryLog`, which keeps memory bounded across the suite.
+- `backend/tests/Integration/Document/DocumentTestCase.php`: `queriesOf()` with method and body, `plan()`/`explain()`, `assertNoFullScan()` (derived tables such as `<derived2>` are skipped, because they are a query's bounded intermediate result).
+- `backend/tests/Integration/Document/UploadDocumentTest.php`: new `testStoredFilesAndTheirFoldersAreReadableByTheWebServer` (fix 1).
+- `backend/tests/Integration/Document/ExpenseQueryTest.php`: new NFR-33 test.
+- `backend/tests/Integration/Document/DocumentLinesTest.php`: new NFR-32 test.
+- `backend/tests/Integration/Document/ConcurrentWritesTest.php` (new): FR-12, NFR-17, FR-36 and NFR-16 races.
+- `backend/tests/Integration/Document/ReadsChangeNothingTest.php` (new): NFR-10.
+- `backend/tests/Integration/Document/ScaleTest.php` (new): NFR-27, NFR-28 and NFR-30, and writes the scale report.
+- `backend/tests/Integration/Document/UploadSafetyTest.php`: the extended NFR-11 log test.
+- `backend/tests/Integration/Support/RecordingLogger.php`: `all()` returns the records of every level.
+- `backend/tests/Integration/Support/ClientProcess.php`, `ClientScript.php` (new): run a sequence of requests through the real kernel in a separate PHP process with its own connection, as a concurrent client.
+- `backend/tests/Integration/Support/DatabaseLock.php` (new): a second MySQL session that holds row locks, waits until clients block on a statement, and can kill a client's connection.
+- `smoke/prod-smoke.sh`, `docker-compose.e2e.yml`: unchanged (no endpoint changed). The smoke test was run and passed (see Tests).
 
 Fix iteration 1:
 
@@ -209,6 +258,57 @@ Tests:
 
 ## Tests
 
+**Fix iteration 4.** Command: `docker compose run --rm backend composer qa` (which ends with `composer test`), run on 2026-12-07 after the last code change. Exit code 0.
+
+```
+PHPUnit 12.5.47 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.5.13
+Configuration: /app/phpunit.xml.dist
+...............................................................  63 / 250 ( 25%)
+............................................................... 126 / 250 ( 50%)
+............................................................... 189 / 250 ( 75%)
+.............................................................   250 / 250 (100%)
+Time: 00:24.904, Memory: 100.50 MB
+OK (250 tests, 15558 assertions)
+```
+
+Result: **250 passed, 0 failed**, 0 skipped. There are 8 new tests:
+
+- `UploadDocumentTest::testStoredFilesAndTheirFoldersAreReadableByTheWebServer`
+- `ExpenseQueryTest::testThePageAndTheCategorySumsRunAConstantNumberOfIndexedQueries`
+- `DocumentLinesTest::testWritingAndReadingLinesRunsTheSameQueriesForFiveAndOneHundredItems`
+- `ConcurrentWritesTest` (3 tests)
+- `ReadsChangeNothingTest::testEveryReadLeavesTheDataUnchanged`
+- `ScaleTest::testEveryQueryPathUsesItsIndexAndStaysWithinTheLatencyBudgets`
+
+`UploadSafetyTest::testTheLogsHoldIdsButNoPersonalData` was extended.
+
+The first full run failed with a fatal "Allowed memory size of 134217728 bytes exhausted" in `UploadDocumentTest`, after `ScaleTest`. The cause and the fix (`ApiTestCase::tearDown()`) are in the Summary. The run above was made after that fix.
+
+**Scale report (NFR-27, NFR-28, NFR-30)**, written by `ScaleTest` to `backend/var/scale-report.txt` (re-run with `docker compose run --rm backend vendor/bin/phpunit --filter ScaleTest`). Rows: documents 2141, items 6000, vendors 60, categories 59, across 3 owners. Every path used the index the test requires, with no full scan. The timings are taken in the test kernel (debug mode, query log, a rolled-back transaction, a kernel reboot per request), so they are an upper bound.
+
+| Request (40 runs each) | p50 ms | p95 ms | Budget ms |
+|---|---|---|---|
+| GET list | 2.2 | 2.9 | 200 |
+| GET list, next page | 2.0 | 2.2 | 200 |
+| GET list of drafts | 1.9 | 2.1 | 200 |
+| GET summary | 2.2 | 2.7 | 200 |
+| GET detail (200 items) | 2.8 | 3.1 | 200 |
+| GET file | 2.5 | 3.3 | 200 |
+| GET categories | 2.1 | 2.6 | 200 |
+| GET vendors search | 1.9 | 2.1 | 200 |
+| POST upload | 4.5 | 5.5 | 300 |
+| PATCH document | 2.9 | 3.3 | 300 |
+| PUT details | 3.5 | 4.4 | 300 |
+| PUT lines (200 items) | 16.3 | 19.2 | 300 |
+
+**Production smoke test.** Command: `docker compose --env-file smoke/smoke.env -f docker-compose.prod.yml -f docker-compose.smoke.yml run --rm --build smoke`, followed by `… down -v`. Result: **25 of 25 checks PASS**, "All production smoke checks passed". These include:
+
+- "GET /api/documents/{id}/file serves the stored file byte for byte through nginx (200, image/png, nosniff, inline, private)": the critical fix 1
+- "the storage folder is internal to nginx (GET /_documents/ is 404)"
+- the 3 MB round trip
+- the 413 for a file over 10 MB
+
 **Fix iteration 1.** Command: `docker compose run --rm backend composer qa` (which ends with `composer test`), run on 2026-12-06 after the last code change.
 
 ```
@@ -273,7 +373,22 @@ Command runs recorded for the plan:
 
 ## Static analysis
 
-Command: `docker compose run --rm backend composer qa` (exit 0), fix iteration 1, after the last code change.
+**Fix iteration 4.** Command: `docker compose run --rm backend composer qa` (exit 0), run on 2026-12-07 after the last code change. `composer cs:fix` was run before it.
+
+| Tool | Result | Errors |
+|---|---|---|
+| PSR-4 check (`composer dump-autoload --strict-psr`) | "Generated optimized autoload files containing 7533 classes", no PSR-4 warnings | 0 |
+| PHP-CS-Fixer (PSR-12, PER-CS, Symfony) | "Found 0 of 199 files that can be fixed" | 0 |
+| PHPStan (level max, strict, Symfony, Doctrine, PHPUnit) | "[OK] No errors" | 0 |
+| PHPMD | passed, no output | 0 |
+| Deptrac layers (`deptrac.yaml`) | Violations 0, Skipped 0, Uncovered 0, Allowed 948, Warnings 0, Errors 0 | 0 |
+| Deptrac contexts (`deptrac.contexts.yaml`) | Violations 0, Skipped 0, Uncovered 643, Allowed 175, Warnings 0, Errors 0 | 0 |
+| phpcpd | "No code clones found." | 0 |
+| PHPUnit | OK (250 tests, 15558 assertions) | 0 |
+
+In this iteration, PHPStan first reported 36 errors in the new tests (offset access on lists, `mixed` from pipes and headers) and one "Cannot unset property … might have hooks" in `ApiTestCase`. All were fixed in the code, with no suppression. No approved exceptions. No tool configuration, `tests/Architecture/` file or `qa` script was changed.
+
+**Fix iteration 1.** Command: `docker compose run --rm backend composer qa` (exit 0), after the last code change.
 
 | Tool | Result | Errors |
 |---|---|---|
@@ -303,11 +418,11 @@ Test files are in `backend/tests/Integration/Document/` unless a path is given.
 | T-5 Owner identity | `AccessControlTest::testOwnerFieldsSentByTheClientAreIgnored`; `UploadDocumentTest::testIdempotencyKeysOfDifferentUsersAreIndependent`; Deptrac contexts (Document uses only `IdentityContract`) |
 | T-6 Structured errors | `CompleteDocumentDetailsTest::testAllViolationsAreReportedAtOnce`; every `testInvalid…AreRefused` data provider; `UploadSafetyTest::testUploadsAreLimitedPerUser` (429 + `Retry-After`); `UploadDocumentTest::testTheSameKeyWithAnotherFileIsAConflict`; `tests/Integration/Shared/OpenApi/OpenApiContractTest`; the existing session/user error tests are unchanged and green (NFR-26) |
 | T-7 Upload | `UploadDocumentTest::testAnUploadedFileBecomesADraftAndIsStoredByteForByte` (JPEG, PNG, PDF; details sent with the upload ignored), `testTheKindDefaultsToReceipt`, `testTheTypeIsDecidedByTheContentNotTheName`, `testAnEmptyFileIsRefused`, `testTheFileAndTheIdempotencyKeyAreRequiredAndTheKindMustBeKnown`, `testAnUploadThatDidNotArriveCompletelyLeavesNothing`, `testAFileOfExactlyTenMegabytesIsAcceptedAndOneByteMoreIsNot` (peak memory asserted, NFR-36); `AccessControlTest::testEveryRouteNeedsASession`; `UploadSafetyTest::testAStorageFailureIsAStructuredErrorAndLeavesNoDocument`; `fileinfo` in both images (Tests). Database failure leaving no file: shown statically. `DraftStore` removes the stored file when the insert throws. A real constraint failure cannot be provoked through the API without the idempotency path, which re-reads instead of failing. |
-| T-8 Idempotent upload | `UploadDocumentTest::testARetryWithTheSameKeyAndFileReturnsTheSameDocument`, `testTheSameKeyWithAnotherFileIsAConflict`, `testTheSameFileWithANewKeyIsANewDocument`, `testIdempotencyKeysOfDifferentUsersAreIndependent`. **Gap:** truly concurrent requests with the same key are not tested because PHPUnit runs a single process. They are guarded by the unique constraint `uniq_documents_owner_idempotency` and by `UniqueInsert`, which catches the duplicate-key violation. `DraftStore::store` then deletes the loser's stored file, and `UploadDocument` returns the winner's document. |
+| T-8 Idempotent upload | `UploadDocumentTest::testARetryWithTheSameKeyAndFileReturnsTheSameDocument`, `testTheSameKeyWithAnotherFileIsAConflict`, `testTheSameFileWithANewKeyIsANewDocument`, `testIdempotencyKeysOfDifferentUsersAreIndependent`; concurrent requests: `ConcurrentWritesTest::testConcurrentUploadsWithTheSameKeyCreateOneDocumentAndKeepOneFile` (two processes, one document, one file, 201 + 200 replay) |
 | T-9 List, filter, count, read | `ListDocumentsTest::testAnEmptyListHasNoNextPage`, `testEveryDocumentIsListedOnceNewestFirst`, `testASummaryShowsWhatTheListNeeds`, `testDocumentsThatNeedDetailsCanBeFilteredAndCounted`, `testInvalidParametersAreRefused`, `testAPageCostsTheSameNumberOfQueriesWhateverTheDataAndUsesTheIndexes` (`EXPLAIN`), `testTheDraftCountUsesTheStatusIndex`; `AccessControlTest::testAnotherUsersDocumentIsNotFoundLikeAnUnknownOne` |
 | T-10 Details and kind | `CompleteDocumentDetailsTest` (all methods); `UpdateDocumentTest::testTheKindCanBeChanged`; `ListDocumentsTest::testListingChangesNothing` |
 | T-11 Categories | `CategoriesTest::testAUserAddsOwnTopLevelAndSubcategories`, `testTheSameOwnNameAgainReturnsTheExistingCategory`, `testASystemSubcategoryNameIsTakenUnderItsParentOnly`, `testASubcategoryCannotHaveChildren`, `testAnUnknownParentIsNotFound`, `testAUserHasAtMost200OwnCategories`, `testInvalidCategoriesAreRefused`, `testTheListCostsTheSameQueriesWithManyOwnCategories`; `AccessControlTest::testAnotherUsersVendorAndCategoryCannotBeUsed` |
-| T-12 Vendors | `VendorsTest::testTheSameTaxIdOrTheSameNameWithoutOneIsTheSameVendor`, `testAnotherUsersVendorsAreNeitherListedNorMerged`, `testVendorsAreSearchedByNamePrefixInPages`, `testInvalidSearchesAreRefused`, `testTheSearchUsesTheNameIndexWithAConstantQueryCount`, plus the NIP tests of T-2. **Gap:** concurrent creation is not tested because PHPUnit runs a single process. It is guarded by the unique keys on `vendors` (`owner_id, tax_id` and the name key) and by `UniqueInsert` (re-read on duplicate). |
+| T-12 Vendors | `VendorsTest::testTheSameTaxIdOrTheSameNameWithoutOneIsTheSameVendor`, `testAnotherUsersVendorsAreNeitherListedNorMerged`, `testVendorsAreSearchedByNamePrefixInPages`, `testInvalidSearchesAreRefused`, `testTheSearchUsesTheNameIndexWithAConstantQueryCount`, plus the NIP tests of T-2; concurrent creation: `ConcurrentWritesTest::testConcurrentCreationOfTheSameVendorGivesOneVendor` |
 | T-13 Optional data | `UpdateDocumentTest::testEveryOptionalGroupRoundTrips`, `testNullClearsAFieldAndAbsentFieldsStay`, `testANestedObjectReplacesTheWholeGroup`, `testTheBuyerTaxIdIsNormalisedAndChecked`, `testInvalidChangesAreRefusedAndNothingChanges`, `testABodyThatIsNotAJsonObjectIsRefused`, `testABodyLargerThanTheLimitIsRefused` |
 | T-14 Items and VAT lines | `DocumentLinesTest::testLinesNeedTheDocumentCurrencyFirst`, `testItemsAndVatLinesAreStoredAsPrinted`, `testReplacingTheLinesReordersAndRemovesItems`, `testInvalidItemsAreRefused`, `testInvalidVatLinesAreRefused`, `testTheNumberOfLinesIsBounded`, `testExactly200ItemsAreAccepted` (constant write and read query count), `testAnItemCategoryOfAnotherUserIsNotFound`; `ReplaceDocumentLines` is an application use case not tied to HTTP (FR-33) |
 | T-15 View and download | `DocumentFileTest::testAnImageIsHandedToNginxInlineWithProtectiveHeaders`, `testAPdfCanBeDownloadedAsAnAttachment`, `testAFileNameCannotInjectHeaders`, `testAnUnknownDispositionIsRefused`; `AccessControlTest` (401, 404) |
@@ -317,9 +432,10 @@ Test files are in `backend/tests/Integration/Document/` unless a path is given.
 | T-19 Rate limits | `UploadSafetyTest::testUploadsAreLimitedPerUser` (100-upload burst passes, 429 + `Retry-After`, another user unaffected); `DocumentFileTest::testTooManyFileRequestsAreLimitedPerUser`; `CategoriesTest::testCreatingCategoriesIsRateLimited` (the vendor and category limiter) |
 | T-20 OpenAPI | `tests/Integration/Shared/OpenApi/OpenApiContractTest` with `DocumentContractCases` (every documented status except 500 provoked for each operation; non-JSON only for the file operation); `tests/Integration/Shared/OpenApi/OpenApiDocumentTest` (17 operations, cookie security, dev-only spec) |
 | T-21 Upload limits and image | `UploadDocumentTest::testAFileOfExactlyTenMegabytesIsAcceptedAndOneByteMoreIsNot`, `testABodyLargerThanPhpAcceptsIsAJsonPayloadTooLarge`; image and dev-server command runs (Tests); no compose file touched |
-| T-22 Logging without PII | `UploadSafetyTest::testTheLogsHoldIdsButNoPersonalData` (`RecordingLogger` over uploads, retries, update, vendor, category, delete, failures) |
-| T-23 Scale proof | `ListDocumentsTest::testAPageCostsTheSameNumberOfQueriesWhateverTheDataAndUsesTheIndexes`, `testTheDraftCountUsesTheStatusIndex`; `VendorsTest::testTheSearchUsesTheNameIndexWithAConstantQueryCount`; `CategoriesTest::testTheListCostsTheSameQueriesWithManyOwnCategories`; `ExpenseQueryTest` (constant query count, `EXPLAIN`); timing run with 10 000 documents (Tests) |
-| T-24 Smoke | `smoke/prod-smoke.sh` extended. Not run: it needs the FE nginx `/_documents/` location (T-27), so the verifier runs it after the FE stage. |
+| T-22 Logging without PII | `UploadSafetyTest::testTheLogsHoldIdsButNoPersonalData` (`RecordingLogger` over upload, replay, 409 conflict, PATCH, vendor, category, 422 details, details, lines, delete, 404 delete: event names and ids present; vendor name, NIPs, buyer, address, document number, amount, category name, item description, idempotency key and password absent) |
+| T-23 Scale proof | `ScaleTest::testEveryQueryPathUsesItsIndexAndStaysWithinTheLatencyBudgets`: 2141 documents, 6000 items and 3 owners created through the API. `EXPLAIN` of every SELECT, UPDATE and DELETE shows no full scan and the named index for list, next page, drafts, summary, detail, lines, idempotency replay, vendor by tax id, vendor search and categories. p95 ≤ 200 ms for reads and ≤ 300 ms for writes over 40 runs; report in Tests (NFR-27, NFR-28, NFR-30). `ListDocumentsTest::testAPageCostsTheSameNumberOfQueriesWhateverTheDataAndUsesTheIndexes`: same query count as data grows, and `EXPLAIN` shows `idx_documents_owner_id` / `idx_documents_owner_status_id`. `testTheDraftCountUsesTheStatusIndex`: `EXPLAIN` of the summary count. `VendorsTest::testTheSearchUsesTheNameIndexWithAConstantQueryCount`. `CategoriesTest::testTheListCostsTheSameQueriesWithManyOwnCategories`: same query count with many own categories. `ExpenseQueryTest::testThePageAndTheCategorySumsRunAConstantNumberOfIndexedQueries`: same query count per method (`page`, `documentTotals`, `itemTotals`, `remainderTotals`) as data grows, the named index per table alias in `EXPLAIN`, no full scan (NFR-33). The five behavioural `ExpenseQueryTest` tests (T-18) assert results only, not queries. `DocumentLinesTest::testWritingAndReadingLinesRunsTheSameQueriesForFiveAndOneHundredItems`: same query count for `PUT …/lines` and `GET` detail with 5 and 100 items, and line reads by `document_id` through the `(document_id, position)` indexes (NFR-32). Iteration 0 timing run with 10 000 documents (Tests) |
+| Fix iteration 4 evidence | Download readable by nginx: `UploadDocumentTest::testStoredFilesAndTheirFoldersAreReadableByTheWebServer` (folders `0755`, files `0644`) and the production smoke test (download PASS). FR-12, NFR-17: `ConcurrentWritesTest::testConcurrentUploadsWithTheSameKeyCreateOneDocumentAndKeepOneFile`. FR-36: `testConcurrentCreationOfTheSameVendorGivesOneVendor`. NFR-16: the losing upload's file is removed after a real duplicate-key violation, and `testAFailedLinesWriteLeavesThePreviousLines`. NFR-10: `ReadsChangeNothingTest::testEveryReadLeavesTheDataUnchanged`. NFR-11: `UploadSafetyTest::testTheLogsHoldIdsButNoPersonalData` (upload, replay, conflict, PATCH, vendor, category, 422, details, lines, delete, 404) |
+| T-24 Smoke | `smoke/prod-smoke.sh`, run in fix iteration 4: 25/25 PASS, including the download through nginx (Tests) |
 | T-25 OCR readiness | `tests/Architecture/DocumentStatusStorageTest` (int-backed enum with values 1 and 2, raw `int` on the aggregate, tolerant `codeOf()` fallback to `unknown`, no strict mapping of stored statuses in `src/`); statuses as an int-backed `TINYINT UNSIGNED` enum; `CompleteDocumentDetails` and `ReplaceDocumentLines` are application use cases; no Messenger, queue or OCR dependency in `composer.json` or the images |
 | T-26 Quality | `composer qa` green (Static analysis); `tests/Architecture/TestStrategyTest` (no test doubles); `tests/Architecture/` and Deptrac; e2e healthcheck unchanged |
 | T-41 Seeded taxonomy | `CategoriesTest::testTheSeededSystemTaxonomyHasTwoLevels` (56 = 18 + 38, parents, unique sibling names, same for every user, not changeable); migration up/down/up with a document and an item referencing seeded categories (Tests) |

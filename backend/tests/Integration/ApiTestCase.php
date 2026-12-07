@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration;
 
+use App\Tests\Integration\Support\QueryLog;
 use App\Tests\Integration\Support\SampleFiles;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -38,6 +39,10 @@ abstract class ApiTestCase extends WebTestCase
         // Stored files are not part of the rolled-back transaction: empty the test folder.
         (new Filesystem())->remove($this->documentsDir());
         parent::tearDown();
+        // PHPUnit keeps finished test objects until the run ends: empty the client's history (it
+        // holds every request of the test) and the recorded queries, so memory stays bounded.
+        $this->client->restart();
+        QueryLog::reset();
     }
 
     protected function documentsDir(): string

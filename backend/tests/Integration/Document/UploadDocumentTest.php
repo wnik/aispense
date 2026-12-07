@@ -43,6 +43,29 @@ final class UploadDocumentTest extends ApiTestCase
         self::assertSame($content, file_get_contents($stored[0]));
     }
 
+    /**
+     * nginx serves the files from a read-only mount as another user than PHP-FPM, whose umask
+     * (027 here, as in production) must not narrow the folder and file modes.
+     */
+    public function testStoredFilesAndTheirFoldersAreReadableByTheWebServer(): void
+    {
+        $previousUmask = umask(0o027);
+        try {
+            $id = $this->uploadDocument(SampleFiles::png());
+        } finally {
+            umask($previousUmask);
+        }
+
+        $stored = glob($this->documentsDir().'/*/*/'.$id.'.png');
+        self::assertIsArray($stored);
+        self::assertCount(1, $stored);
+        $month = \dirname($stored[0]);
+        self::assertSame(
+            ['file' => '644', 'month' => '755', 'year' => '755'],
+            ['file' => $this->mode($stored[0]), 'month' => $this->mode($month), 'year' => $this->mode(\dirname($month))],
+        );
+    }
+
     public function testTheKindDefaultsToReceipt(): void
     {
         $response = $this->upload(SampleFiles::jpeg(), 'photo.jpg');
@@ -212,5 +235,12 @@ final class UploadDocumentTest extends ApiTestCase
         $files = glob($this->documentsDir().'/*/*/*');
 
         return false === $files ? [] : $files;
+    }
+
+    private function mode(string $path): string
+    {
+        clearstatcache(true, $path);
+
+        return \sprintf('%o', fileperms($path) & 0o777);
     }
 }

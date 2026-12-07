@@ -155,6 +155,39 @@ final class DocumentLinesTest extends DocumentTestCase
         self::assertCount(200, $this->json($response)['items']);
     }
 
+    /**
+     * NFR-32: writing and reading 100 items runs exactly the statements of 5 items (one DELETE and
+     * one multi-row INSERT per table; one read per table), and items and VAT lines are
+     * read by document_id through their (document_id, position) index.
+     */
+    public function testWritingAndReadingLinesRunsTheSameQueriesForFiveAndOneHundredItems(): void
+    {
+        $this->completeDetails($this->documentId);
+        $vatLines = [['rate' => '23', 'net' => '8.13', 'vat' => '1.87', 'gross' => '10.00']];
+        $uri = '/api/documents/'.$this->documentId;
+
+        $fewWrites = $this->queriesOf($uri.'/lines', 'PUT', ['items' => array_fill(0, 5, $this->item()), 'vatLines' => $vatLines]);
+        $fewReads = $this->queriesOf($uri);
+        $manyWrites = $this->queriesOf($uri.'/lines', 'PUT', ['items' => array_fill(0, 100, $this->item()), 'vatLines' => $vatLines]);
+        $manyReads = $this->queriesOf($uri);
+
+        self::assertCount(\count($fewWrites), $manyWrites);
+        self::assertCount(\count($fewReads), $manyReads);
+        self::assertIsArray($this->json($this->client->getResponse())['items'] ?? null);
+        self::assertCount(100, $this->json($this->client->getResponse())['items']);
+        // Only the reads: every row of these tables belongs to the one document here, so the optimizer
+        // rightly scans for the DELETEs; their plans are checked over many documents in ScaleTest.
+        $lineReads = array_values(array_filter(
+            [...$manyReads, ...$manyWrites],
+            static fn (array $query): bool => str_starts_with($query['sql'], 'SELECT') && str_contains($query['sql'], 'FROM document_'),
+        ));
+        self::assertCount(4, $lineReads, 'Items and VAT lines: one read each per answered detail (PUT and GET).');
+        foreach ($lineReads as $statement) {
+            $this->assertNoFullScan($statement);
+            self::assertContains($this->lineIndexOf($statement['sql']), $this->explain($statement));
+        }
+    }
+
     public function testAnItemCategoryOfAnotherUserIsNotFound(): void
     {
         $this->completeDetails($this->documentId);
@@ -185,5 +218,10 @@ final class DocumentLinesTest extends DocumentTestCase
     private function putLines(array $items, array $vatLines = []): Response
     {
         return $this->send('PUT', '/api/documents/'.$this->documentId.'/lines', ['items' => $items, 'vatLines' => $vatLines]);
+    }
+
+    private function lineIndexOf(string $sql): string
+    {
+        return str_contains($sql, 'document_items') ? 'uniq_document_items_document_position' : 'uniq_document_vat_lines_document_position';
     }
 }

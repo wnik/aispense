@@ -79,14 +79,21 @@ abstract class DocumentTestCase extends ApiTestCase
     }
 
     /**
-     * Sends a GET request and returns the data queries it ran (counted by the QueryLog middleware).
+     * Sends a request (a JSON body for other methods than GET) that must succeed with 200 and
+     * returns the data queries it ran (counted by the QueryLog middleware).
+     *
+     * @param array<mixed> $body
      *
      * @return list<array{sql: string, params: array<int|string, mixed>}>
      */
-    protected function queriesOf(string $uri): array
+    protected function queriesOf(string $uri, string $method = 'GET', array $body = []): array
     {
         QueryLog::reset();
-        $this->client->request('GET', $uri);
+        if ('GET' === $method) {
+            $this->client->request('GET', $uri);
+        } else {
+            $this->client->jsonRequest($method, $uri, $body);
+        }
         self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
 
         return QueryLog::statements();
@@ -101,15 +108,45 @@ abstract class DocumentTestCase extends ApiTestCase
      */
     protected function explain(array $statement): array
     {
-        $keys = [];
+        return array_map(static fn (array $access): ?string => $access['key'], $this->plan($statement));
+    }
+
+    /**
+     * The access MySQL chooses for one recorded query, per table alias (EXPLAIN): the index and
+     * the access type (ALL is a full scan).
+     *
+     * @param array{sql: string, params: array<int|string, mixed>} $statement
+     *
+     * @return array<string, array{key: string|null, type: string|null}>
+     */
+    protected function plan(array $statement): array
+    {
+        $plan = [];
         foreach ($this->connection()->fetchAllAssociative('EXPLAIN '.$statement['sql'], array_values($statement['params'])) as $row) {
             $table = $row['table'] ?? null;
             $key = $row['key'] ?? null;
+            $type = $row['type'] ?? null;
             self::assertIsString($table);
-            $keys[$table] = \is_string($key) ? $key : null;
+            $plan[$table] = ['key' => \is_string($key) ? $key : null, 'type' => \is_string($type) ? $type : null];
         }
 
-        return $keys;
+        return $plan;
+    }
+
+    /**
+     * No stored table of the recorded query is read by a full scan. Reading a derived table
+     * (<derivedN>, <unionN>) is reading the query's own bounded intermediate result, not a table.
+     *
+     * @param array{sql: string, params: array<int|string, mixed>} $statement
+     */
+    protected function assertNoFullScan(array $statement): void
+    {
+        foreach ($this->plan($statement) as $table => $access) {
+            if (str_starts_with($table, '<')) {
+                continue;
+            }
+            self::assertNotSame('ALL', $access['type'], \sprintf('Full scan of "%s" in: %s', $table, $statement['sql']));
+        }
     }
 
     /**
