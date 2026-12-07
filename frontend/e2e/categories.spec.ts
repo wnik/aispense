@@ -83,7 +83,7 @@ async function saveWithChosenCategory(page: Page): Promise<void> {
     await detailsForm(page).getByLabel('Expense date').fill('2026-11-10');
     await chooseVendor(page, vendor);
     await detailsForm(page).getByRole('button', { name: 'Save details' }).click();
-    await expect(page.getByText('Details saved.')).toBeVisible();
+    await expect(page.getByText('Details saved.', { exact: true })).toBeVisible();
 }
 
 async function savedCategory(

@@ -92,8 +92,8 @@ test('two sections saved at once are sent in order and both are kept', async ({ 
     await expect(saveExtras).toBeEnabled();
     await saveExtras.click();
 
-    await expect(page.getByText('Details saved.')).toBeVisible();
-    await expect(page.getByText('More details saved.')).toBeVisible();
+    await expect(page.getByText('Details saved.', { exact: true })).toBeVisible();
+    await expect(page.getByText('More details saved.', { exact: true })).toBeVisible();
     expect(events.map(({ kind, method }) => `${method} ${kind}`)).toEqual([
         'PUT request',
         'PUT response',
@@ -116,10 +116,17 @@ test('quick kind changes are saved in order and the last one wins', async ({ pag
     const events = recordSaves(page, id);
     const kind = page.getByLabel('Kind');
 
+    const kindSaved = page.getByText('Kind saved.', { exact: true });
+
     await kind.selectOption('invoice');
     await kind.selectOption('bill');
     await expect(kind).toHaveValue('bill');
-    await expect(page.getByText('Kind saved.')).toBeVisible();
+    // The second change is only sent once the first is answered: by then the answer to the
+    // older change must not have settled the kind as saved, nor moved the select back.
+    await expect.poll(() => events.length).toBe(3);
+    await expect(kindSaved).toHaveCount(0);
+    await expect(kind).toHaveValue('bill');
+    await expect(kindSaved).toBeVisible();
     await expect.poll(() => events.length).toBe(4);
     expect(events.map(({ kind: event }) => event)).toEqual([
         'request',
@@ -137,6 +144,31 @@ test('quick kind changes are saved in order and the last one wins', async ({ pag
     await page.reload();
     await expect(page.getByLabel('Kind')).toHaveValue('bill');
     expect((await documentJson(page, id))['kind']).toBe('bill');
+});
+
+test('a document reopened while its save is running shows the saved details', async ({ page }) => {
+    const vendor = uniqueName('Biedronka', 'pl');
+    await apiCreateVendor(page, vendor);
+    const file = pngFile();
+    const id = await apiUpload(page, file);
+    await openDocument(page, id);
+    await delaySaves(page, id, 'PUT', 1500);
+    const events = recordSaves(page, id);
+
+    await fillDetails(page, '42.75', 'PLN', vendor);
+    await detailsForm(page).getByRole('button', { name: 'Save details' }).click();
+    await expect.poll(() => events.length).toBe(1);
+    await page.getByRole('link', { name: 'Back to Documents' }).click();
+    await expect(page.getByText('Loading documents…')).toHaveCount(0);
+    await revealEntry(page, file.name);
+    await entryLink(page, file.name).click();
+
+    await expect(page.getByRole('heading', { level: 2, name: file.name })).toBeVisible();
+    await expect(amountField(page)).toHaveValue('42.75');
+    await expect(page.getByText('Complete', { exact: true })).toBeVisible();
+    expect(events.map(({ kind }) => kind)).toEqual(['request', 'response']);
+    expect((await documentJson(page, id))['amount']).toBe('42.75');
+    await expectNoWcagViolations(page);
 });
 
 test('an answer arriving after another document was opened stays with its own document', async ({
@@ -179,7 +211,7 @@ test('an answer arriving after another document was opened stays with its own do
     await expect(page.getByRole('heading', { level: 2, name: second.name })).toBeVisible();
     await expect(amountField(page)).toHaveValue('');
     await expect(page.getByText('Details missing', { exact: true })).toBeVisible();
-    await expect(page.getByText('Details saved.')).toHaveCount(0);
+    await expect(page.getByText('Details saved.', { exact: true })).toHaveCount(0);
     expect((await documentJson(page, firstId))['status']).toBe('complete');
     expect((await documentJson(page, secondId))['status']).toBe('details_missing');
 

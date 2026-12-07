@@ -33,6 +33,10 @@ export const selectEditor = (state: DocumentsRootState): DocumentsState['editor'
 export const selectRequestedKind = (state: DocumentsRootState): DocumentKind | null =>
     state.documents.detail.requestedKind;
 
+/** Whether saves of document `id` are queued or sent and not yet answered. */
+export const selectHasPendingSaves = (state: DocumentsRootState, id: string): boolean =>
+    Object.values(state.documents.pendingSaves[id] ?? {}).some((count) => count > 0);
+
 /** The save state of one section of the document page (other sections' saves do not count). */
 export interface SectionView {
     isSaving: boolean;

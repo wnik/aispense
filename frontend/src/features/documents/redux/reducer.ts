@@ -66,9 +66,12 @@ const initialState: DocumentsState = {
     summary: null,
     detail: { id: null, status: 'idle', document: null, error: null, requestedKind: null },
     editor: idleEditor,
+    pendingSaves: {},
     deletion: idleDeletion,
     currencies: [],
 };
+
+const noPendingSaves: Record<EditorSection, number> = { details: 0, extras: 0, lines: 0, kind: 0 };
 
 type ListState = DocumentsState['list'];
 
@@ -117,20 +120,41 @@ function isOpen(state: DocumentsState, id: string): boolean {
     return state.detail.id === id;
 }
 
+/** Counts a save of a section as queued (+1) or answered (-1); returns how many are left. */
+function countSave(
+    state: DocumentsState,
+    id: string,
+    section: EditorSection,
+    step: 1 | -1,
+): number {
+    const counts = { ...(state.pendingSaves[id] ?? noPendingSaves) };
+    counts[section] = Math.max(0, counts[section] + step);
+    state.pendingSaves[id] = counts;
+    return counts[section];
+}
+
 function startSave(section: EditorSection) {
     return (state: DocumentsState, { payload }: { payload: { id: string } }): void => {
+        countSave(state, payload.id, section, 1);
         if (isOpen(state, payload.id)) {
             state.editor[section] = { ...idleSection, status: 'loading' };
         }
     };
 }
 
-/** A save of the open document was refused: the section shows why; a chosen kind is dropped. */
+/**
+ * A save was refused. Only the answer to the newest change of the section settles it: then the
+ * open page shows why and drops a chosen kind; an older change's refusal is superseded.
+ */
 function endSave(
     state: DocumentsState,
-    section: EditorSection,
+    outcome: { id: string; section: EditorSection },
     failure: Partial<SectionState>,
 ): void {
+    const { id, section } = outcome;
+    if (countSave(state, id, section, -1) > 0 || !isOpen(state, id)) {
+        return;
+    }
     state.editor[section] = { ...idleSection, status: 'failed', ...failure };
     if (section === 'kind') {
         state.detail.requestedKind = null;
@@ -211,6 +235,7 @@ function addDetailCases(builder: Builder): void {
 function addSaveOutcomeCases(builder: Builder): void {
     builder
         .addCase(documentSaved, (state, { payload: { id, section, result } }) => {
+            const stillPending = countSave(state, id, section, -1);
             if (id in state.list.byId) {
                 state.list.byId[id] = toSummary(result);
             }
@@ -218,20 +243,18 @@ function addSaveOutcomeCases(builder: Builder): void {
                 return;
             }
             state.detail.document = result;
-            state.editor[section] = { ...idleSection, status: 'succeeded' };
             if (result.kind === state.detail.requestedKind) {
                 state.detail.requestedKind = null;
             }
-        })
-        .addCase(saveRejected, (state, { payload: { id, section, result } }) => {
-            if (isOpen(state, id)) {
-                endSave(state, section, { fieldErrors: result });
+            if (stillPending === 0) {
+                state.editor[section] = { ...idleSection, status: 'succeeded' };
             }
         })
-        .addCase(saveFailed, (state, { payload: { id, section, result } }) => {
-            if (isOpen(state, id)) {
-                endSave(state, section, { error: result });
-            }
+        .addCase(saveRejected, (state, { payload: { result, ...outcome } }) => {
+            endSave(state, outcome, { fieldErrors: result });
+        })
+        .addCase(saveFailed, (state, { payload: { result, ...outcome } }) => {
+            endSave(state, outcome, { error: result });
         });
 }
 

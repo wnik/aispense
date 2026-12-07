@@ -32,6 +32,38 @@ Modules (one folder per business module, ESLint-enforced layout):
   dialog, drop zone, progress bar, status badge, toggle, live region, form group, field
   messages).
 
+### Fixes in fix iteration 3 (code-review-fe.md)
+
+- **[high] Flaky locator in `document-saves.spec.ts`**: `getByText('Details saved.')` matched
+  "More details saved." too by substring. It is now `{ exact: true }` at both places (`:95`
+  and `:182`), and the same loose locator is made exact in `document-details.spec.ts` (two
+  places) and `categories.spec.ts`, so no test can hit the same strict-mode clash.
+- **[medium] A section's status was not tied to its newest change**: the state now counts the
+  saves queued or sent and not yet answered per document and section
+  (`pendingSaves: Record<id, Record<EditorSection, number>>`). A change adds one, every
+  outcome removes one. A section settles (saved or failed) only when the answer leaves no
+  newer change of it pending; an older change's refusal is superseded, so it no longer clears
+  `requestedKind` and the kind select keeps the newest choice. A successful older answer still
+  updates the stored document and the list entry.
+- **[medium] `loadDetail` was not ordered with the save queue**: `loadDetail` now first waits
+  (`afterPendingSaves`: `select(selectHasPendingSaves, id)`, `take` of the save outcomes)
+  until every pending save of that document is answered, then sends the GET. A reopened
+  document therefore never loads a state older than a save in flight, and the forms start
+  from the saved values. `takeLatest` still cancels the wait when another document is opened.
+- **[low] Save queue not torn down on sign-out**: `saveInOrderPerSession` forks `saveInOrder`
+  per session and cancels it on `sessionEnded`; its `finally` closes the action channel, so
+  changes still queued are dropped and nothing is sent after sign-out (as in the uploads saga).
+- **[low] `failureText` hid side effects**: split into the pure `saveFailureMessage(failure)`
+  and the saga `handleDeletedMeanwhile(id)` (shows "no longer exists" on the open page or
+  reloads the list), called by `save` after `saveFailed` on a 404.
+- **[low] `filesSelected` prepare callback with side effects: not changed.** Moving
+  `registerFiles` into `UploadDropZone` would make a component import `uploads/api.ts`, which
+  the ESLint layer rule (`components → redux → api.ts`) forbids; the component may only use
+  `redux/actions.ts` and `redux/selectors.ts`. The prepare callback is the place fix
+  iteration 2 chose for medium 2 (no `File` in an action); the registration stays there, the
+  action stays serialisable. The architecture's wording (registration in UploadDropZone)
+  conflicts with the enforced layer rule; the docs stage should record this.
+
 ### Fixes in fix iteration 2 (code-review-fe.md)
 
 - **[high 1] Saves of different sections shared one `takeLeading` and one editor state**: a
@@ -133,6 +165,25 @@ Modules (one folder per business module, ESLint-enforced layout):
   in the shared project parallel tests change the count.
 
 ## Changed files
+
+Fix iteration 3 (review findings):
+
+- `frontend/src/features/documents/types.ts`: `pendingSaves` per document and section in the
+  module state.
+- `frontend/src/features/documents/redux/reducer.ts`: `countSave` counts each change and
+  outcome; a section settles and a refused kind is dropped only on the answer to its newest
+  change.
+- `frontend/src/features/documents/redux/selectors.ts`: `selectHasPendingSaves(state, id)`.
+- `frontend/src/features/documents/redux/sagas.ts`: `loadDetail` waits for the document's
+  pending saves (`afterPendingSaves`); the save queue runs per session
+  (`saveInOrderPerSession`, channel closed on cancel); `failureText` split into
+  `saveFailureMessage` and `handleDeletedMeanwhile`.
+- `frontend/e2e/document-saves.spec.ts`: exact locators (high finding); the kind test also
+  asserts that the answer to the older change shows no "Kind saved." and keeps the newest
+  choice while the newer change is sent; new test "a document reopened while its save is
+  running shows the saved details".
+- `frontend/e2e/document-details.spec.ts`, `frontend/e2e/categories.spec.ts`: "Details
+  saved." locators made exact.
 
 Fix iteration 2 (review findings):
 
@@ -308,9 +359,29 @@ docker compose -f docker-compose.e2e.yml run --rm --build e2e
 docker compose -f docker-compose.e2e.yml down -v
 ```
 
-Result: **136 passed (2.2m), 0 failed, 0 skipped**. That is 127 in the `chromium` project
-(parallel, 8 workers), 5 in `bulk` and 4 in `isolated`. Every test runs axe with the WCAG 2.1 AA
-tags on the pages and states it adds.
+Fix iteration 3: the full suite was run twice on a clean stack (`run --rm --build e2e`, then
+`down -v` after each run), because the review finding was a flaky test:
+
+- Run 1: **141 passed (1.9m), 0 failed, 0 skipped**.
+- Run 2: **141 passed (2.0m), 0 failed, 0 skipped**. That is 132 in `chromium` (parallel,
+  8 workers), 5 in `bulk` and 4 in `isolated`.
+
+In both runs all four `document-saves.spec.ts` tests passed, including "two sections saved at
+once are sent in order and both are kept" (the test that was flaky). The new evidence for the
+medium findings:
+
+- "quick kind changes are saved in order and the last one wins" now also waits until the
+  second PATCH is sent, which happens only after the first answer is applied. It then asserts
+  that "Kind saved." is not shown and the select still shows `bill`. The old reducer showed
+  "Kind saved." on the first answer.
+- New "a document reopened while its save is running shows the saved details": the details
+  PUT is delayed by 1.5 s, and the user goes back to Documents and reopens the document while
+  the PUT is in flight. The reopened page shows the saved amount and the status Complete. The
+  save events are exactly one request and one response, and the API returns the saved amount.
+
+Every test runs axe with the WCAG 2.1 AA tags on the pages and states it adds.
+
+Fix iteration 2 result: 136 passed (2.2m), 0 failed, 0 skipped.
 
 An earlier full run in this session had 126 passed, 1 failed and 9 did not run (the `bulk` and
 `isolated` projects depend on `chromium`). The failure was "entries are newest first and show
@@ -325,14 +396,14 @@ the page body). With the restore back in place it passes.
 ## Static analysis
 
 Command: `docker compose run --rm frontend npm run qa` (after `npm run format`): **exit 0**
-(fix iteration 2, after all source and e2e changes).
+(fix iteration 3, after all source and e2e changes).
 
 - Prettier (`prettier --check .`): "All matched files use Prettier code style!": 0 errors.
 - ESLint (`eslint --max-warnings=0 .`, including import-x module boundaries and check-file
   naming): 0 errors, 0 warnings.
 - TypeScript (`tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p e2e/tsconfig.json`):
   0 errors.
-- jscpd (`jscpd src e2e`): 171 files (scss 35, tsx 72, typescript 64), 11 440 lines,
+- jscpd (`jscpd src e2e`): 171 files (scss 35, tsx 72, typescript 64), 11 536 lines,
   "Found 0 clones.", 0 duplicated lines (0.00%): 0 errors.
 
 No tool config was changed and no suppression was added. There is no approved exception.
@@ -348,7 +419,7 @@ No tool config was changed and no suppression was added. There is no approved ex
 | T-31 selection | `uploads.spec.ts`: "a JPEG, a PNG and a PDF upload in the background and become drafts", "the kind defaults to receipt; invoice and bill are recorded as chosen", "a mixed selection reports each invalid file and uploads the valid ones", "dropping files on the upload area queues them"; `bulk-uploads.spec.ts`: "100 files chosen by keyboard: a reload keeps the uploaded ones and sends no more", "100 dropped files upload 3 at a time…" |
 | T-32 progress panel | `uploads.spec.ts`: "the panel stays and keeps counting across pages, by keyboard and accessibly", "a file that keeps failing…" (retry); `bulk-uploads.spec.ts`: "100 dropped files…", "100 files chosen by keyboard: a reload keeps the uploaded ones…" |
 | T-33 Documents page | `documents.spec.ts`: "the navigation leads to Documents and marks it current", "entries are newest first and show their facts per status", "the list moves by keyboard and opens a document", "a new upload refreshing the list keeps keyboard focus in the list", "the drafts filter shows only drafts and the count of all drafts", "a slow list shows a loading state", "a failed list shows an error with \"Try again\"", "a failed background reload keeps the list and offers \"Try again\"", "switching the filter cancels the list request still running", "a status this version does not know…"; `documents-isolated.spec.ts`: "a user without documents sees the empty state; a filter without match its own", "the draft count follows the server after a draft is completed", "\"Load more\" by keyboard keeps focus, then the end of the list takes it"; `bulk-uploads.spec.ts`: "after loading many pages the list keeps few rows in the page", batched refresh counted in "100 dropped files…"; `layout.spec.ts` (navigation entries) |
-| T-34 details form | `document-saves.spec.ts`: "two sections saved at once are sent in order and both are kept", "quick kind changes are saved in order and the last one wins", "an answer arriving after another document was opened stays with its own document"; `document-details.spec.ts`: "a valid form completes a draft and the list shows the expense", "the amount takes as many decimals as the currency has", "invalid values are marked field by field and keep what was typed", "a complete document opens prefilled, saves edits and keeps its file", "the vendor search waits for a pause in typing and cancels the stale request", "a failed vendor search is reported in the open list, which passes axe", "a new vendor needs a valid NIP and completes the document", "a second submit while saving sends no second request, a failed save can be retried"; own categories in `categories.spec.ts` |
+| T-34 details form | `document-saves.spec.ts`: "two sections saved at once are sent in order and both are kept", "quick kind changes are saved in order and the last one wins", "a document reopened while its save is running shows the saved details", "an answer arriving after another document was opened stays with its own document"; `document-details.spec.ts`: "a valid form completes a draft and the list shows the expense", "the amount takes as many decimals as the currency has", "invalid values are marked field by field and keep what was typed", "a complete document opens prefilled, saves edits and keeps its file", "the vendor search waits for a pause in typing and cancels the stale request", "a failed vendor search is reported in the open list, which passes axe", "a new vendor needs a valid NIP and completes the document", "a second submit while saving sends no second request, a failed save can be retried"; own categories in `categories.spec.ts` |
 | T-35 optional data | `document-extras.spec.ts`: "number, dates, payment, place and buyer save on a draft and show after reload", "a reversed billing period and a bad buyer NIP are field errors; a complete document saves extras" |
 | T-36 items and VAT | `document-extras.spec.ts`: "items are added, edited, reordered by keyboard and removed; the default category shows", "a discount or line total above the product is refused; a printed total that differs saves", "VAT lines are added, edited and removed and persist after reload" |
 | T-37 view, download, delete | `document-details.spec.ts`: "view and download serve the stored bytes with the cookie only"; `documents-isolated.spec.ts`: "deleting asks first; Cancel keeps the document, Delete removes it and its file" (the only entry deleted leads to the empty state, a valid page); `documents.spec.ts`: "a document deleted elsewhere shows a clear message and refreshes the list" |

@@ -47,7 +47,7 @@ function invalidNip(): string {
 
 async function saveDetails(page: Page): Promise<void> {
     await detailsForm(page).getByRole('button', { name: 'Save details' }).click();
-    await expect(page.getByText('Details saved.')).toBeVisible();
+    await expect(page.getByText('Details saved.', { exact: true })).toBeVisible();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -306,6 +306,6 @@ test('a second submit while saving sends no second request, a failed save can be
     puts = 0;
     await amountField(page).press('Enter');
     await amountField(page).press('Enter');
-    await expect(page.getByText('Details saved.')).toBeVisible();
+    await expect(page.getByText('Details saved.', { exact: true })).toBeVisible();
     expect(puts).toBe(1);
 });

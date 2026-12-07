@@ -238,6 +238,11 @@ export interface DocumentsState {
     };
     /** One save state per section: saves of different sections never share a status. */
     editor: Record<EditorSection, SectionState>;
+    /**
+     * Saves sent or queued and not yet answered, per document and section: a section settles on
+     * the answer to its newest change only, and a document is loaded after its pending saves.
+     */
+    pendingSaves: Record<string, Record<EditorSection, number>>;
     deletion: {
         isConfirming: boolean;
         status: RequestStatus;

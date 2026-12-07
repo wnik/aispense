@@ -3,6 +3,7 @@ import type { SagaIterator } from 'redux-saga';
 import {
     actionChannel,
     call,
+    cancel,
     fork,
     put,
     select,
@@ -26,6 +27,7 @@ import type {
     EditorSection,
     SummaryDto,
 } from '@/features/documents/types';
+import { sessionEnded } from '@/features/users';
 import { fieldErrorsOf, toApiFailure, type ApiFailure } from '@/shared/api/apiFailure';
 import { callAbortable } from '@/shared/api/callAbortable';
 import { failureMessage } from '@/shared/api/failureMessage';
@@ -54,7 +56,7 @@ import {
     saveRejected,
     summaryLoaded,
 } from './actions';
-import { selectCurrencies, selectDetail, selectList } from './selectors';
+import { selectCurrencies, selectDetail, selectHasPendingSaves, selectList } from './selectors';
 
 const LIST_FAILED = "We couldn't load your documents.";
 const REFRESH_FAILED = "We couldn't update the list; it may be out of date.";
@@ -140,8 +142,19 @@ function* documentGone(): SagaIterator {
     yield* put(documentsChanged());
 }
 
+const isSaveOutcome = isAnyOf(documentSaved, saveRejected, saveFailed);
+
+/** Waits until every queued or sent save of document `id` is answered. */
+function* afterPendingSaves(id: string): SagaIterator {
+    while (yield* select(selectHasPendingSaves, id)) {
+        yield* take(isSaveOutcome);
+    }
+}
+
+/** Loads a document once its pending saves are answered, so a read never predates a save. */
 function* loadDetail({ payload: id }: ReturnType<typeof detailOpened>): SagaIterator {
     yield* call(loadCurrenciesOnce);
+    yield* call(afterPendingSaves, id);
     try {
         yield* put(detailLoaded(yield* callAbortable((signal) => fetchDocument(id, signal))));
     } catch (error) {
@@ -187,20 +200,24 @@ function sendChange(change: Change): Promise<DocumentDto> {
     );
 }
 
-/** The message for a refused save; a document deleted meanwhile also leaves its open page. */
-function* failureText(id: string, failure: ApiFailure): SagaIterator<string> {
+/** The message shown for a refused save. */
+function saveFailureMessage(failure: ApiFailure): string {
     if (failure.kind === 'notFound') {
-        const open = yield* select(selectDetail);
-        if (open.id === id) {
-            yield* call(documentGone);
-        } else {
-            yield* put(documentsChanged());
-        }
         return DOCUMENT_GONE;
     }
     return failure.reason === DOCUMENT_CURRENCY_MISSING
         ? CURRENCY_MISSING
         : failureMessage(failure);
+}
+
+/** A document deleted meanwhile: its open page shows it is gone, and the list reloads. */
+function* handleDeletedMeanwhile(id: string): SagaIterator {
+    const open = yield* select(selectDetail);
+    if (open.id === id) {
+        yield* call(documentGone);
+    } else {
+        yield* put(documentsChanged());
+    }
 }
 
 function* save(change: Change): SagaIterator {
@@ -214,9 +231,10 @@ function* save(change: Change): SagaIterator {
         if (failure.kind === 'validation') {
             yield* put(saveRejected({ ...outcome, result: fieldErrorsOf(failure) }));
         } else {
-            yield* put(
-                saveFailed({ ...outcome, result: yield* call(failureText, outcome.id, failure) }),
-            );
+            yield* put(saveFailed({ ...outcome, result: saveFailureMessage(failure) }));
+            if (failure.kind === 'notFound') {
+                yield* call(handleDeletedMeanwhile, outcome.id);
+            }
         }
     }
 }
@@ -228,8 +246,22 @@ function* save(change: Change): SagaIterator {
  */
 function* saveInOrder(): SagaIterator {
     const changes = yield* actionChannel(isChange);
+    try {
+        for (;;) {
+            yield* call(save, yield* take(changes));
+        }
+    } finally {
+        // Also runs when the session ends: changes still queued are dropped, never sent.
+        changes.close();
+    }
+}
+
+/** One save queue per session: sign-out cancels the running save and drops the queued ones. */
+function* saveInOrderPerSession(): SagaIterator {
     for (;;) {
-        yield* call(save, yield* take(changes));
+        const queue = yield* fork(saveInOrder);
+        yield* take(sessionEnded.type);
+        yield* cancel(queue);
     }
 }
 
@@ -262,6 +294,6 @@ export function* documentsSaga(): SagaIterator {
     yield* takeLatest(documentsChanged.type, refresh);
     yield* takeLatest(detailOpened.type, loadDetail);
     // actionChannel: the changes of every section and the kind, sent one at a time in order.
-    yield* fork(saveInOrder);
+    yield* fork(saveInOrderPerSession);
     yield* takeLeading(deleteConfirmed.type, remove);
 }
